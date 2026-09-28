@@ -3,18 +3,15 @@ import { Link } from 'react-router';
 import { SitePhoto } from '../../components/Editorial';
 import { Icon } from '../../components/Icon';
 import { get } from '../../lib/api';
-import { date, money, validity } from '../../lib/format';
+import { money, validity } from '../../lib/format';
 import { useDocumentTitle, useReveal } from '../../lib/hooks';
 
 interface Role { id: string; slug: string; name: string; tagline: string; currency: string; feeCents: number; validityValue: number; validityUnit: string }
-interface Call { id: string; title: string; production: string; roleName: string | null; locationCity: string | null; locationProvince: string | null; deadline: string | null }
 
 const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => get<{ roles: Role[] }>('/hiring/roles') });
-const useCalls = () => useQuery({ queryKey: ['featured-opps'], queryFn: () => get<{ items: Call[] }>('/hiring/opportunities/featured') });
 
 function Hero() {
   const roles = useRoles().data?.roles;
-  const calls = useCalls().data?.items;
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="container hero-grid">
@@ -34,7 +31,7 @@ function Hero() {
           </div>
           <dl className="hero-facts" style={{ animation: 'riseIn 1s var(--ease) 1s both' }}>
             <div><dt>Casting categories</dt><dd>{roles ? roles.length : '—'}</dd></div>
-            <div><dt>Productions casting now</dt><dd>{calls ? calls.length : '—'}</dd></div>
+            <div><dt>Seen by</dt><dd className="word">Directors & producers</dd></div>
             <div><dt>Your details</dt><dd className="word">Private by default</dd></div>
           </dl>
         </div>
@@ -62,7 +59,7 @@ function Studio() {
             </div>
             <div className="reveal" style={{ animationDelay: '.12s' }}>
               <h3>For productions</h3>
-              <p>Casting professionals search active registrations by role, location and playing age, and reach talent through the studio — never through personal contact details.</p>
+              <p>Directors and producers browse the profiles of talent with an active registration, by role, location and playing age. When they want to meet someone, our casting team makes the contact — personal details are never shared.</p>
               <a href="mailto:casting@canadacastingstudio.com" className="link">Talk to our casting team</a>
             </div>
           </div>
@@ -108,7 +105,7 @@ function Process() {
     ['Create your account', 'Sign up and confirm your email address.'],
     ['Complete your Master Profile', 'Personal details, experience, skills, photographs and documents — saved as you go.'],
     ['Register as a casting role', 'Choose a role, add its requirements and media, review everything, then pay its registration fee.'],
-    ['Be considered', 'Active registrations are visible to casting and open matching casting calls to you.'],
+    ['Be seen by productions', 'Directors and producers browse active profiles. If they are interested, our casting team contacts you.'],
   ];
   return (
     <section className="section" id="process" ref={ref}>
@@ -155,37 +152,6 @@ function Production() {
   );
 }
 
-function CallSheet() {
-  const ref = useReveal<HTMLDivElement>();
-  const { data } = useCalls();
-  if (data && !data.items.length) return null;
-  return (
-    <section className="section alt" id="call-sheet" ref={ref}>
-      <div className="container">
-        <div className="callsheet-head">
-          <div className="stack gap-16">
-            <span className="eyebrow reveal">Casting calls</span>
-            <h2 className="display-l reveal">Productions casting now.</h2>
-          </div>
-          <p className="lede reveal">Casting calls are matched to active registrations. Sign in to read the full requirements and submit your profile.</p>
-        </div>
-        <div className="callsheet" role="list">
-          {(data?.items ?? []).map((o, k) => (
-            <Link to="/login" role="listitem" className="slate reveal" key={o.id} style={{ animationDelay: `${k * 80}ms` }}>
-              <span className="scene num">{String(k + 1).padStart(2, '0')}</span>
-              <div><div className="prod">{o.production}</div><div className="ttl">{o.title}</div></div>
-              <div className="col"><small>Looking for</small>{o.roleName ?? 'Open call'}</div>
-              <div className="col"><small>Location</small>{[o.locationCity, o.locationProvince].filter(Boolean).join(', ') || 'Canada'}</div>
-              <div className="col"><small>Submissions close</small>{o.deadline ? date(o.deadline, 'medium') : 'Open'}</div>
-              <Icon name="arrow" size={20} />
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Closing() {
   const ref = useReveal<HTMLDivElement>();
   return (
@@ -214,7 +180,6 @@ export default function Landing() {
       <RolesIndex />
       <Process />
       <Production />
-      <CallSheet />
       <Closing />
     </>
   );

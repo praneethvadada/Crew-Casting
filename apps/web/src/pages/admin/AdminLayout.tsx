@@ -12,6 +12,7 @@ const GROUPS: { label: string; items: { to: string; label: string; icon: string;
     { to: '/admin/users', label: 'Users', icon: 'users', adminOnly: true },
     { to: '/admin/talent', label: 'Talent search', icon: 'search' },
     { to: '/admin/messages', label: 'Messages', icon: 'mail' },
+    { to: '/admin/notifications', label: 'Notifications', icon: 'bell', adminOnly: true },
   ] },
   { label: 'Casting setup', items: [
     { to: '/admin/roles', label: 'Casting roles', icon: 'layers', adminOnly: true },
@@ -21,7 +22,6 @@ const GROUPS: { label: string; items: { to: string; label: string; icon: string;
   { label: 'Operations', items: [
     { to: '/admin/registrations', label: 'Registrations', icon: 'flag', adminOnly: true },
     { to: '/admin/payments', label: 'Payments', icon: 'card', adminOnly: true },
-    { to: '/admin/opportunities', label: 'Casting calls', icon: 'clapper' },
     { to: '/admin/media', label: 'Media review', icon: 'image', adminOnly: true },
   ] },
   { label: 'Governance', items: [

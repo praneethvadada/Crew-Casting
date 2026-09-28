@@ -17,7 +17,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | **Public** | No token (listed in `PUBLIC` in `services/api-gateway/src/policy.ts`) |
 | **User** | Any signed-in user (`Authorization: Bearer <token>`) |
 | **Admin** | `admin` or `super_admin` |
-| **Staff** | Admin, or a `casting` professional (gateway allows casting on `hiring/admin/{talent,requirements,threads,applications}`) |
+| **Staff** | Admin, or a `casting` professional (gateway allows casting on `hiring/admin/{talent,threads}`) |
 | **Super** | `super_admin` only |
 | **Internal** | Service-to-service only; the gateway returns 404 |
 
@@ -66,7 +66,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | POST | `/me/consents/:id/withdraw` | User | Withdraw consent |
 | GET | `/me/notifications` | User | In-app notifications |
 | POST | `/me/notifications/:id/read`, `/me/notifications/read-all` | User | Mark as read |
-| GET / PUT | `/me/notification-preferences` | User | Email preferences (opportunities / messages / registration) |
+| GET / PUT | `/me/notification-preferences` | User | Email preferences: announcements (`emailOpportunities`), messages, registration |
 | GET / POST | `/me/data-requests` | User | Privacy requests (`access`, `export`, `correction`, `deletion`); due in 30 days |
 | GET | `/me/data-export` | User | Self-service JSON export of account-service data |
 | GET | `/admin/profiles/:userId` | Admin | Profile, form and consents (the view is audited) |
@@ -75,10 +75,10 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | POST | `/admin/legal/:id/publish` | Admin | Publish a version (retires the previous one of that type) |
 | GET | `/admin/data-requests` | Admin | Privacy request queue |
 | PATCH | `/admin/data-requests/:id` | Admin | `{ status: in_progress\|completed\|rejected, resolution? }` |
-| POST | `/admin/notifications/broadcast` | Admin | `{ userIds?, title, body, link?, email }`. Goes to all profiles when `userIds` is omitted. |
-| GET | `/admin/audit` | Admin | Account audit log (latest 200) |
+| POST | `/admin/notifications/broadcast` | Admin | `{ userIds?, title, body, link?, email, audienceLabel? }`. Goes to all profiles when `userIds` is omitted; the audit entry records the audience, title, body and link. |
+| GET | `/admin/audit?action=` | Admin | Account audit log (latest 200), optionally filtered by action (e.g. `admin.broadcast_sent` for announcement history) |
 | GET | `/internal/legal/current` | Internal | Current versions, used by signup |
-| POST | `/internal/profiles/batch` | Internal | `{ userIds[], viewer: owner\|admin\|casting }` → profile summaries (with contact details removed for casting) plus the master form |
+| POST | `/internal/profiles/batch` | Internal | `{ userIds[], viewer: owner\|admin\|casting }` → profile summaries (with contact details removed for casting), each with `castingVisible` (false when the Casting Visibility Consent was withdrawn), plus the master form |
 
 ## Hiring: `/api/v1/hiring`
 
@@ -90,7 +90,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | GET | `/roles/:slug/requirements` | Public | Requirements, plus the media list derived from the role form |
 | GET | `/forms/master` | Public | Published Master Profile form |
 | GET | `/settings/public` | Public | Support email, visibility notice, `allowNewRegistrations` |
-| GET | `/opportunities/featured` | Public | Up to 6 open casting calls (headline fields only) |
+| GET | `/site/images` | Public | Website photographs per slot (see Imagery & rights below) |
 
 ### Talent
 | Method | Path | Access | Purpose |
@@ -104,10 +104,6 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | POST | `/me/registrations/:id/activate-free` | User, verified email | For fee-0 roles only |
 | POST | `/me/registrations/:id/cancel` | User | Allowed only from draft, form_completed or payment_pending |
 | GET | `/me/casting-profile` | User | My profile as casting sees it (preview) |
-| GET | `/opportunities` | User | Open casting calls; eligible ones first; includes my application status |
-| GET | `/opportunities/:id` | User | Detail, eligibility, my application |
-| POST | `/opportunities/:id/apply` | User | `{ note? }`. Requires an active registration for the call's role. |
-| POST | `/opportunities/:id/withdraw` | User | Withdraw my submission |
 | GET / POST | `/me/threads` | User | My message threads; start a support thread |
 | GET | `/me/threads/:id` | User | Thread with its messages (marks it read) |
 | POST | `/me/threads/:id/messages` | User | Reply |
@@ -154,19 +150,29 @@ All step, section and field mutations require the target to belong to a **draft*
 | GET | `/admin/registrations/:id` | Admin | Detail with form, history and periods (the view is audited) |
 | POST | `/admin/registrations/:id/verify` | Admin | `{ approve, note? }`. Approve activates; returning it sends it back to `form_completed` and notifies the talent. |
 | POST | `/admin/registrations/:id/status` | Admin | `{ status: cancelled\|active\|expired, note, expiresAt? }`. Manual override. |
-| GET | `/admin/talent` | Staff | Search people with an active registration: `q`, `roleId`, `city`, `province`, `gender`, `ageMin`, `ageMax` |
+| GET | `/admin/talent` | Staff | Items include `castingVisible`; casting professionals never see talent who withdrew casting consent. Search people with an active registration: `q`, `roleId`, `city`, `province`, `gender`, `ageMin`, `ageMax` |
 | GET | `/admin/talent/:userId` | Staff | Composed casting profile (projected for the viewer) |
-| GET / POST | `/admin/requirements` | Staff | Casting calls |
-| GET / PATCH | `/admin/requirements/:id` | Staff | Detail (with applications) or update |
-| POST | `/admin/requirements/:id/status` | Staff | `draft\|open\|closed\|archived`. Opening notifies matching active talent. |
-| GET | `/admin/requirements/:id/matches` | Staff | Suggested matches scored on age, gender, location and skills |
-| PATCH | `/admin/applications/:id` | Staff | `submitted\|shortlisted\|declined` |
 | GET / POST | `/admin/threads` | Staff | Inbox; start a thread with a talent |
 | GET | `/admin/threads/:id` | Staff | Thread |
-| POST | `/admin/threads/:id/messages` · `/close` | Staff | Reply or close |
+| POST | `/admin/threads/:id/messages` · `/close` | Staff | Reply, or close the conversation (audited). A reply from either side reopens it. |
+| GET | `/admin/audiences/role/:roleId` | Admin | `{ userIds }` of talent with an active registration for the role (announcement audience) |
 | GET | `/admin/stats` | Admin | Registrations by status and role, expiring counts, 30-day series |
 | GET / PUT | `/admin/settings` | Admin | Platform settings (key/value) |
 | GET | `/admin/audit` | Admin | Hiring audit log |
+
+### Admin: imagery & rights
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/admin/images?status=active\|archived\|all` | Admin | Library with rights issues and usage, plus a summary (placeholders in use, missing rights, expiring, expired) |
+| GET | `/admin/images/:id` | Admin | One image with its rights record and where it is used |
+| POST | `/admin/images` | Admin | `{ title, assetId, alt, origin, copyrightOwner, licenseType, licenseSource?, creator?, usageRestrictions?, licenseExpiresAt?, creditLine?, rightsDocumentAssetId?, isPlaceholder? }`. Real images need `assetId` (uploaded with media context `site`), `origin`, `copyrightOwner` and `licenseType`; otherwise 422 with field errors. `sourceUrl` is accepted only for placeholders. |
+| PATCH | `/admin/images/:id` | Admin | Update the record or replace the file. Re-syncs served URLs. |
+| POST | `/admin/images/:id/archive` · `/restore` | Admin | Archiving is refused (409) while the image is used by a role or website slot |
+| GET | `/admin/site-images` | Admin | Website slots (`home.hero`, `home.feature`, `home.closing`) with their images |
+| PUT | `/admin/site-images/:key` | Admin | `{ imageId \| null }` |
+| GET | `/site/images` | Public | `{ images: { [slot]: { url, alt, credit } \| null } }`. Null when the slot is empty, the licence has expired, or (production) the image is a placeholder. |
+
+Role bodies take `coverImageId` (a library image). The response's `coverImageUrl` is the resolved servable URL, or null.
 | GET | `/internal/forms/master` | Internal | Master form, for account-service |
 
 ## Payments: `/api/v1/payments`
@@ -191,7 +197,7 @@ All step, section and field mutations require the target to belong to a **draft*
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| POST | `/uploads` | User (60/min) | `{ filename, mimeType, sizeBytes, context, registrationId?, fieldKey?, classification?, label? }` → `{ asset, upload: { method: PUT, url, headers } }`. `role` and `requirement` contexts are admin-only. |
+| POST | `/uploads` | User (60/min) | `{ filename, mimeType, sizeBytes, context, registrationId?, fieldKey?, classification?, label? }` → `{ asset, upload: { method: PUT, url, headers } }`. `role`, `requirement` and `site` (image library) contexts are admin-only. |
 | POST | `/uploads/:id/complete` | Owner | Checks the object size in S3, then queues processing |
 | GET | `/me/assets` | User | My library (filters: `context`, `registrationId`, `category`, `fieldKey`) and usage |
 | POST | `/assets/batch` | User | `{ ids[] }` → signed metadata for the assets I may view |
@@ -199,7 +205,7 @@ All step, section and field mutations require the target to belong to a **draft*
 | POST | `/assets/reorder` | User | `{ ids[] }` |
 | GET | `/assets/:id/hls/master.m3u8` | Viewer | HLS master playlist |
 | GET | `/assets/:id/hls/:rendition/index.m3u8` | Viewer | Rendition playlist with its segments rewritten to presigned URLs |
-| GET | `/public/assets/:id?variant=` | Public | Role and casting-call images only → 302 to a presigned URL |
+| GET | `/public/assets/:id?variant=thumb\|small\|medium\|large` | Public | Platform images only (`role`, `requirement`, `site` contexts) → 302 to a presigned URL |
 | GET | `/admin/assets` | Admin | Moderation queue |
 | POST | `/admin/assets/:id/moderate` | Admin | `{ action: approve\|reject\|unapprove, note? }` |
 | GET | `/admin/stats` · `/admin/audit` | Admin | Storage stats; media audit log |

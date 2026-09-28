@@ -1,5 +1,5 @@
 import {
-  CreateBucketCommand, DeleteObjectsCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command,
+  CreateBucketCommand, DeleteObjectsCommand, GetBucketLocationCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command,
   PutObjectCommand, S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -7,7 +7,7 @@ import { createWriteStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
-import { config } from './config.js';
+import { CANADIAN_REGIONS, config } from './config.js';
 
 const credentials = config.S3_ACCESS_KEY_ID ? { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY ?? '' } : undefined;
 // Checksums only when required: default flexible checksums get baked into
@@ -36,6 +36,16 @@ export async function ensureBucket() {
 }
 
 /** Presigned PUT that locks content type and exact byte length. */
+/** Refuses to run unless the media bucket physically lives in a Canadian AWS region. */
+export async function assertCanadianBucket() {
+  const r = await s3.send(new GetBucketLocationCommand({ Bucket }));
+  const region = r.LocationConstraint || 'us-east-1';
+  if (!CANADIAN_REGIONS.includes(region)) {
+    throw new Error(`Media bucket "${Bucket}" is in ${region}. Media must be stored in Canada (${CANADIAN_REGIONS.join(' or ')}).`);
+  }
+  return region;
+}
+
 export function presignUpload(key: string, contentType: string, contentLength: number) {
   return getSignedUrl(
     s3Public,

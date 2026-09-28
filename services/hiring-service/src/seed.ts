@@ -3,7 +3,7 @@ import { createDb, createLogger, migrate, withTx, type DbClient } from '@ccs/sha
 import { config } from './config.js';
 import { buildSnapshot, j } from './modules/forms-repo.js';
 import { syncImageUrls } from './modules/images.js';
-import { MASTER_FORM, PLACEHOLDER_RIGHTS, REQUIREMENTS, ROLES, SITE_PLACEHOLDERS, toOptions, type SeedForm } from './seed-data.js';
+import { MASTER_FORM, PLACEHOLDER_RIGHTS, ROLES, SITE_PLACEHOLDERS, toOptions, type SeedForm } from './seed-data.js';
 
 const log = createLogger('hiring-seed');
 const db = createDb(config.DATABASE_URL);
@@ -70,20 +70,6 @@ await withTx(db, async (tx) => {
        ON CONFLICT (slug) DO NOTHING`,
       [r.slug, r.name, r.tagline, r.description, cover, r.requiresVerification ?? false, i, formId, j(r.requirements), r.feeCents, r.validity[0], r.validity[1]],
     );
-  }
-  const count = (await tx.query('SELECT count(*)::int AS n FROM casting_requirements')).rows[0].n;
-  if (!count) {
-    for (const q of REQUIREMENTS) {
-      const role = (await tx.query('SELECT id FROM roles WHERE slug = $1', [q.role])).rows[0];
-      const day = (n: number) => new Date(Date.now() + n * 86_400_000);
-      const cover = await placeholderImage(tx, `${q.production} — cover (placeholder)`, q.cover, `${q.production} — production photograph`);
-      await tx.query(
-        `INSERT INTO casting_requirements (title, production, production_type, description, role_id, location_city, location_province, age_min, age_max, genders, skills, shoot_start, shoot_end, shoot_details, compensation, deadline, status, cover_image_id, published_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'open',$17, now())`,
-        [q.title, q.production, q.productionType, q.description, role?.id ?? null, q.city, q.province, q.ageMin, q.ageMax, q.genders, q.skills,
-          day(q.shootDays[0]).toISOString().slice(0, 10), day(q.shootDays[1]).toISOString().slice(0, 10), q.shootDetails, q.compensation, day(q.deadlineDays), cover],
-      );
-    }
   }
   // Placeholder records migrated from older covers get the same rights note.
   await tx.query(

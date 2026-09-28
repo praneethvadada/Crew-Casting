@@ -30,7 +30,6 @@ export interface EventPayloads {
   RegistrationExpired: { registrationId: string; userId: string; roleName: string };
   MediaUploaded: { assetId: string; userId: string; category: string };
   MediaProcessingCompleted: { assetId: string; userId: string; status: 'ready' | 'failed' | 'rejected'; error?: string };
-  CastingRequirementCreated: { requirementId: string; title: string; roleId: string | null; roleName?: string };
   MessageSent: { threadId: string; messageId: string; recipientUserId: string; subject: string; fromName: string };
   NotificationRequested: { userId: string; type: string; title: string; body: string; link?: string; email?: boolean };
   EmailRequested: { to: string; template: string; data: Record<string, unknown> };
@@ -71,7 +70,6 @@ export const SUBSCRIPTIONS: Record<EventName, string[]> = {
   RegistrationExpired: ['account'],
   MediaUploaded: [],
   MediaProcessingCompleted: ['account'],
-  CastingRequirementCreated: ['account'],
   MessageSent: ['account'],
   NotificationRequested: ['account'],
   EmailRequested: ['account'],

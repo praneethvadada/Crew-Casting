@@ -33,6 +33,7 @@ export default function Talent() {
                 <span className="nm">{t.name}</span>
                 <span className="muted xsmall">{[t.age ? `Age ${t.age}` : null, t.city, t.province].filter(Boolean).join(' · ')}</span>
                 <span className="rl">{t.roles.map((r: any) => r.name).join(' · ')}</span>
+                {t.castingVisible === false && <span className="status warn" style={{ fontSize: 14 }}>Hidden from casting (consent withdrawn)</span>}
               </div>
             </Link>
           ))}

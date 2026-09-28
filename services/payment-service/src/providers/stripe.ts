@@ -14,6 +14,11 @@ export class StripeProvider implements PaymentProvider {
     const session = await this.stripe.checkout.sessions.create(
       {
         mode: 'payment',
+        // English or French automatically, for Canadian customers.
+        locale: 'auto',
+        submit_type: 'pay',
+        // Abandoned checkouts expire (Stripe minimum 30 min); the expiry webhook releases the registration.
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
         customer_email: i.customerEmail,
         client_reference_id: i.paymentId,
         metadata: { paymentId: i.paymentId },

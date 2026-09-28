@@ -1,0 +1,223 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Canada Casting Studio — production / staging stack (Hostinger VPS).
+#   Images are built and pushed by CI (.github/workflows/deploy.yml) and
+#   deployed with infra/deploy/deploy.sh <tag>. Values come from ./.env
+#   (template: .env.production.example). Only nginx publishes ports.
+# For local development use docker-compose.dev.yml instead.
+# ─────────────────────────────────────────────────────────────────────────────
+name: ccs
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-app: &app
+  restart: unless-stopped
+  logging: *logging
+  networks: [internal]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+x-env: &env
+  APP_ENV: ${APP_ENV:-production}
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY}
+  REDIS_URL: redis://redis:6379
+  AUTH_SERVICE_URL: http://auth:4001
+  ACCOUNT_SERVICE_URL: http://account:4002
+  HIRING_SERVICE_URL: http://hiring:4003
+  PAYMENT_SERVICE_URL: http://payment:4004
+  MEDIA_SERVICE_URL: http://media:4005
+
+x-media-env: &media-env
+  S3_REGION: ${S3_REGION:-ca-central-1}
+  S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_SSE: ${S3_SSE-AES256}
+  MEDIA_AUTO_APPROVE: ${MEDIA_AUTO_APPROVE:-true}
+  MALWARE_SCANNER: ${MALWARE_SCANNER:-none}
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: 3310
+
+services:
+  nginx:
+    image: ${REGISTRY:-ccs}/ccs-web:${IMAGE_TAG:-latest}
+    build: { context: ., target: web }
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      CSP_EXTRA_SOURCES: ${CSP_EXTRA_SOURCES:-}
+    volumes: ["./certs:/etc/nginx/certs:ro"]
+    depends_on:
+      gateway: { condition: service_healthy }
+
+  gateway:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-api-gateway:${IMAGE_TAG:-latest}
+    build: { context: ., target: service, args: { SERVICE: api-gateway } }
+    environment:
+      <<: *env
+      PORT: 4000
+      JWT_PUBLIC_KEY_B64: ${JWT_PUBLIC_KEY_B64:?set JWT_PUBLIC_KEY_B64}
+      JWT_ISSUER: ${JWT_ISSUER:-https://api.canadacastingstudio.com}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ccs-platform}
+      CORS_ORIGINS: ${CORS_ORIGINS:-${PUBLIC_WEB_URL}}
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+    depends_on:
+      redis: { condition: service_healthy }
+      auth: { condition: service_healthy }
+      account: { condition: service_healthy }
+      hiring: { condition: service_healthy }
+      payment: { condition: service_healthy }
+      media: { condition: service_healthy }
+
+  auth:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-auth-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: service, args: { SERVICE: auth-service } }
+    environment:
+      <<: *env
+      PORT: 4001
+      DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_auth
+      JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64:?set JWT_PRIVATE_KEY_B64}
+      JWT_PUBLIC_KEY_B64: ${JWT_PUBLIC_KEY_B64:?set JWT_PUBLIC_KEY_B64}
+      JWT_ISSUER: ${JWT_ISSUER:-https://api.canadacastingstudio.com}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ccs-platform}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+
+  account:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-account-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: service, args: { SERVICE: account-service } }
+    environment:
+      <<: *env
+      PORT: 4002
+      DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_account
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-Canada Casting Studio <no-reply@canadacastingstudio.com>}
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4002/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+
+  hiring:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-hiring-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: service, args: { SERVICE: hiring-service } }
+    environment:
+      <<: *env
+      PORT: 4003
+      DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_hiring
+      DEFAULT_CURRENCY: ${DEFAULT_CURRENCY:-CAD}
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4003/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+
+  payment:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-payment-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: service, args: { SERVICE: payment-service } }
+    environment:
+      <<: *env
+      PORT: 4004
+      DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_payment
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-stripe}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4004/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+
+  media:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-media-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: service, args: { SERVICE: media-service } }
+    environment:
+      <<: [*env, *media-env]
+      PORT: 4005
+      DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_media
+      MEDIA_ROLE: api
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4005/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+
+  # Image variants + HLS transcoding, scaled independently from the API.
+  media-worker:
+    <<: *app
+    image: ${REGISTRY:-ccs}/ccs-media-service:${IMAGE_TAG:-latest}
+    environment:
+      <<: [*env, *media-env]
+      PORT: 4005
+      DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_media
+      MEDIA_ROLE: worker
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4005/health"], interval: 30s, timeout: 5s, retries: 5, start_period: 30s }
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ccs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ccs}"], interval: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+
+  backup:
+    image: ${REGISTRY:-ccs}/ccs-backup:${IMAGE_TAG:-latest}
+    build: { context: infra/backup }
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-ccs}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?set BACKUP_S3_BUCKET}
+      BACKUP_PREFIX: ${BACKUP_PREFIX:-postgres}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-3}
+      BACKUP_SSE: ${BACKUP_SSE-AES256}
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-ca-central-1}
+      AWS_ENDPOINT_URL: ${BACKUP_S3_ENDPOINT:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Optional malware scanning: `docker compose --profile clamav up -d` and set MALWARE_SCANNER=clamav.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [clamav]
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+
+networks:
+  internal: {}
+
+volumes:
+  pgdata: {}
+  redisdata: {}

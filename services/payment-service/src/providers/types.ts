@@ -1,7 +1,8 @@
 /**
  * Provider abstraction. Nothing outside src/providers knows which payment
- * gateway is in use, so Stripe can be swapped for Moneris (or another
- * Canadian processor) without touching the Hiring Service or the frontend.
+ * gateway is in use. Stripe is the payment gateway; the abstraction also keeps
+ * a mock provider for development and tests, without touching the Hiring
+ * Service or the frontend.
  */
 export type ProviderStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled';
 

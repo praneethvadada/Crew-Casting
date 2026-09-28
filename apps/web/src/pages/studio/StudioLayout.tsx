@@ -11,7 +11,6 @@ const NAV = [
   { to: '/studio', label: 'Home', icon: 'grid', end: true },
   { to: '/studio/profile', label: 'My Profile', icon: 'user' },
   { to: '/studio/roles', label: 'My Casting Roles', short: 'Roles', icon: 'layers', needsProfile: true },
-  { to: '/studio/opportunities', label: 'Casting Calls', short: 'Calls', icon: 'clapper', needsProfile: true },
   { to: '/studio/messages', label: 'Messages', icon: 'mail' },
 ];
 

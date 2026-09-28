@@ -27,7 +27,7 @@ Extensions: `pgcrypto` (UUIDs), `citext` (case-insensitive email), `pg_trgm` (na
 | `legal_documents` | `type` (terms/privacy/casting_visibility/…), `version`, `title`, `body`, `required`, `status` (draft/published/retired), `published_at` | One published version per type |
 | `consents` | `user_id`, `document_type`, `document_version`, `consent_type`, `purpose`, `accepted_at`, `withdrawn_at`, `ip` | Stores **which version** was accepted, never a bare boolean |
 | `notifications` | `user_id`, `type`, `title`, `body`, `link`, `dedupe_key` (unique), `read_at` | `dedupe_key` makes event-driven notices idempotent |
-| `notification_preferences` | `user_id`, `email_opportunities`, `email_messages`, `email_registration`, `sms_enabled` | Defaults: all email on, SMS off |
+| `notification_preferences` | `user_id`, `email_opportunities` (now: studio announcements), `email_messages`, `email_registration`, `sms_enabled` | Defaults: all email on, SMS off |
 | `data_requests` | `user_id`, `type` (access/export/correction/deletion), `status` (received/in_progress/completed/rejected), `note`, `resolution`, `handled_by`, `due_at` (+30 days) | PIPEDA request tracking |
 
 ## ccs_hiring (hiring-service)
@@ -44,17 +44,26 @@ Extensions: `pgcrypto` (UUIDs), `citext` (case-insensitive email), `pg_trgm` (na
 ### Roles and registrations
 | Table | Key columns | Notes |
 |---|---|---|
-| `roles` | `slug` (unique), `name`, `tagline`, `description`, `cover_image_url`, `image_asset_id`, `status` (draft/published/archived), `visibility` (public/hidden), `requires_verification`, `sort_order`, `form_id`, `requirements` (JSONB string list), `currency`, `fee_cents`, `renewal_fee_cents`, `tax_rate_bps`, `tax_label`, `discount_type` (none/percent/fixed), `discount_value`, `discount_ends_at`, `validity_value`, `validity_unit` (day/month/year), `expiring_soon_days` | All pricing and validity is admin-configured |
+| `roles` | `slug` (unique), `name`, `tagline`, `description`, `cover_image_id`, `cover_image_url` (resolved), `image_asset_id` (unused), `status` (draft/published/archived), `visibility` (public/hidden), `requires_verification`, `sort_order`, `form_id`, `requirements` (JSONB string list), `currency`, `fee_cents`, `renewal_fee_cents`, `tax_rate_bps`, `tax_label`, `discount_type` (none/percent/fixed), `discount_value`, `discount_ends_at`, `validity_value`, `validity_unit` (day/month/year), `expiring_soon_days` | All pricing and validity is admin-configured |
 | `registrations` | `user_id`, `role_id`, `status` (see [07](07-registrations-and-payments.md)), `form_version_id` (pinned), `data` (answers), `completion`, `submitted_at`, **price snapshot** (`currency`, `fee_cents`, `discount_cents`, `tax_cents`, `total_cents`, `validity_value`, `validity_unit`), `pending_is_renewal`, `current_payment_id`, `paid_at`, `started_at`, `activated_at`, `expires_at`, `verification_note`, `verified_by` | Unique `(user_id, role_id)` |
 | `registration_events` | `registration_id`, `from_status`, `to_status`, `actor_id`, `note`, `meta` | Full status history |
 | `registration_periods` | `registration_id`, `payment_id` (unique), `starts_at`, `ends_at`, `amount_cents`, `currency`, `is_renewal` | One row per paid term. The unique `payment_id` makes applying a payment idempotent. |
 
-### Casting and communication
+### Imagery & rights
 | Table | Key columns | Notes |
 |---|---|---|
-| `casting_requirements` | `title`, `production`, `production_type`, `description`, `role_id`, `location_city`, `location_province`, `age_min`, `age_max`, `genders[]`, `skills[]`, `experience_level`, `shoot_start`, `shoot_end`, `shoot_details`, `compensation`, `additional_requirements`, `deadline`, `status` (draft/open/closed/archived), `cover_image_url`, `published_at` | Casting calls |
-| `applications` | `requirement_id`, `user_id`, `registration_id`, `status` (submitted/shortlisted/declined/withdrawn), `note` | Unique `(requirement_id, user_id)` |
-| `threads` | `talent_user_id`, `subject`, `category` (casting_inquiry/info_request/production/audition/opportunity/support/general), `requirement_id`, `status` (open/closed), `talent_unread`, `staff_unread`, `last_message_at` | |
+| `brand_images` | `title`, `asset_id` (media asset, context `site`) or `source_url` (placeholders only), `alt`, `origin` (client_owned/commissioned/licensed_stock/generated/placeholder), `copyright_owner`, `license_source`, `license_type`, `creator`, `usage_restrictions`, `license_expires_at`, `credit_line`, `rights_document_asset_id`, `is_placeholder`, `status` (active/archived) | The rights record for every public photograph. CHECK constraints: a file or URL is required, and a URL only for placeholders. |
+| `site_image_slots` | `key` (`home.hero`, `home.feature`, `home.closing`), `image_id` | Website photographs; the slot definitions live in `SITE_SLOTS` (`hiring-service/src/modules/images.ts`) |
+
+`roles.cover_image_id` references `brand_images`. `roles.cover_image_url` holds the **resolved servable URL**, which is NULL when the image is archived, expired or a placeholder in production. `syncImageUrls()` maintains it (see DECISIONS D-18).
+
+### Communication
+
+Casting calls (`casting_requirements`, `applications`) were removed by migration `003_remove_casting_calls.sql`.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `threads` | `talent_user_id`, `subject`, `category` (casting_inquiry/info_request/production/audition/support/general; legacy `opportunity`), `status` (open/closed), `talent_unread`, `staff_unread`, `last_message_at` | |
 | `messages` | `thread_id`, `sender_id`, `sender_role`, `sender_name`, `body` | |
 | `settings` | `key`, `value` (JSONB), `updated_by` | Defaults in `DEFAULT_SETTINGS` (`hiring-service/src/modules/admin.ts`): `supportEmail`, `defaultCurrency`, `defaultExpiringSoonDays`, `allowNewRegistrations`, `castingVisibilityNotice` |
 
@@ -72,4 +81,4 @@ Extensions: `pgcrypto` (UUIDs), `citext` (case-insensitive email), `pg_trgm` (na
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `media_assets` | `owner_user_id`, `context` (profile/registration/general/identity/role/requirement), `registration_id`, `field_key`, `category` (image/video/pdf/document), `classification` (public/private/restricted), `s3_key`, `original_filename`, `extension`, `declared_mime`, `detected_mime`, `size_bytes`, `status` (pending_upload/uploaded/processing/ready/failed/rejected/deleted), `approved`, `moderation_note`, `label`, `sort_order`, `width`, `height`, `duration_sec`, `variants` (JSONB: S3 keys for thumb/small/medium/large, poster, hls, renditions, progressive), `error`, `scan_status` | Metadata only; the bytes live in private S3 under `public-approved-media/`, `private-media/` or `sensitive-documents/`, then `<userId>/<assetId>/…` |
+| `media_assets` | `owner_user_id`, `context` (profile/registration/general/identity/role/requirement/site), `registration_id`, `field_key`, `category` (image/video/pdf/document), `classification` (public/private/restricted), `s3_key`, `original_filename`, `extension`, `declared_mime`, `detected_mime`, `size_bytes`, `status` (pending_upload/uploaded/processing/ready/failed/rejected/deleted), `approved`, `moderation_note`, `label`, `sort_order`, `width`, `height`, `duration_sec`, `variants` (JSONB: S3 keys for thumb/small/medium/large, poster, hls, renditions, progressive), `error`, `scan_status` | Metadata only; the bytes live in private S3 under `public-approved-media/`, `private-media/` or `sensitive-documents/`, then `<userId>/<assetId>/…` |

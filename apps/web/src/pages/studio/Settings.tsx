@@ -8,12 +8,16 @@ import { useAuth } from '../../lib/auth';
 import { date, dateTime } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
 
+const DOC_NAME: Record<string, string> = { terms: 'Terms of Service', privacy: 'Privacy Policy', casting_visibility: 'Casting Visibility Consent' };
+
 export default function Settings() {
   useDocumentTitle('Settings & privacy');
   const { user } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const prefs = useQuery({ queryKey: ['prefs'], queryFn: () => get<{ preferences: Record<string, boolean> }>('/accounts/me/notification-preferences') });
+  const [withdraw, setWithdraw] = useState<any>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
   const consents = useQuery({ queryKey: ['consents'], queryFn: () => get<{ consents: any[]; outstanding: any[] }>('/accounts/me/consents') });
   const requests = useQuery({ queryKey: ['data-requests'], queryFn: () => get<{ items: any[] }>('/accounts/me/data-requests') });
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: () => get<{ sessions: any[] }>('/auth/sessions') });
@@ -56,7 +60,7 @@ export default function Settings() {
 
         <section className="panel panel-pad stack gap-16">
           <h2 className="title">Notifications</h2>
-          {prefs.data && [['emailRegistration', 'Registration updates', 'Activation, expiry reminders and renewals'], ['emailOpportunities', 'New casting calls', 'When a casting call matches your registrations'], ['emailMessages', 'Messages', 'When the casting team sends you a message']].map(([k, t, d]) => (
+          {prefs.data && [['emailRegistration', 'Registration updates', 'Activation, expiry reminders and renewals'], ['emailOpportunities', 'Announcements', 'News and updates from our casting team'], ['emailMessages', 'Messages', 'When the casting team sends you a message']].map(([k, t, d]) => (
             <label className="switch row between" key={k} style={{ justifyContent: 'space-between' }}>
               <span className="stack gap-4"><strong className="small">{t}</strong><span className="xsmall muted">{d}</span></span>
               <span><input type="checkbox" checked={!!prefs.data.preferences[k]} onChange={(e) => setPref(k, e.target.checked)} /><span className="track" /></span>
@@ -71,9 +75,27 @@ export default function Settings() {
             <div className="callout" key={d.type}><Icon name="info" /><div className="row between wrap gap-12 grow"><span>An updated <strong>{d.title}</strong> (v{d.version}) is available.</span>
               <div className="row gap-8"><Link to={`/legal/${d.type}`} target="_blank" className="btn btn-ghost btn-xs">Read</Link><button className="btn btn-gold btn-xs" onClick={async () => { await post('/accounts/me/consents', { documentType: d.type, documentVersion: d.version }); consents.refetch(); }}>Accept</button></div></div></div>
           ))}
-          <div className="table-wrap"><table className="table"><thead><tr><th>Document</th><th>Version</th><th>Accepted</th><th>Status</th></tr></thead><tbody>
-            {consents.data?.consents.map((c) => <tr key={c.id}><td>{c.documentType.replace(/_/g, ' ')}</td><td className="mono">{c.documentVersion}</td><td>{date(c.acceptedAt, 'medium')}</td><td>{c.withdrawnAt ? <Status status="withdrawn" /> : <Status status="active" label="In effect" />}</td></tr>)}
+          <div className="table-wrap"><table className="table"><thead><tr><th>Document</th><th>Version</th><th>Accepted</th><th>Status</th><th /></tr></thead><tbody>
+            {consents.data?.consents.map((c) => (
+              <tr key={c.id}>
+                <td>{DOC_NAME[c.documentType] ?? c.documentType.replace(/_/g, ' ')}</td>
+                <td className="mono">{c.documentVersion}</td>
+                <td>{date(c.acceptedAt, 'medium')}</td>
+                <td>{c.withdrawnAt ? <Status status="withdrawn" label={`Withdrawn ${date(c.withdrawnAt, 'medium')}`} /> : <Status status="active" label="In effect" />}</td>
+                <td style={{ textAlign: 'right' }}>{!c.withdrawnAt && <button className="btn btn-ghost btn-xs" onClick={() => setWithdraw(c)}>Withdraw</button>}</td>
+              </tr>
+            ))}
           </tbody></table></div>
+          <Modal open={!!withdraw} onClose={() => setWithdraw(null)} title={`Withdraw your consent to the ${withdraw ? DOC_NAME[withdraw.documentType] ?? withdraw.documentType : ''}?`}
+            footer={<><button className="btn btn-ghost" onClick={() => setWithdraw(null)}>Keep my consent</button><button className="btn btn-danger" disabled={withdrawing} onClick={async () => {
+              setWithdrawing(true);
+              try { await post(`/accounts/me/consents/${withdraw.id}/withdraw`); toast('Consent withdrawn'); consents.refetch(); qc.invalidateQueries({ queryKey: ['casting-profile'] }); setWithdraw(null); }
+              catch (e) { toast((e as Error).message, 'error'); } finally { setWithdrawing(false); }
+            }}>{withdrawing ? <Spinner size={16} /> : 'Withdraw consent'}</button></>}>
+            {withdraw?.documentType === 'casting_visibility'
+              ? <p>Casting professionals will no longer be able to find or view your casting profile. Your Master Profile, registrations and media are kept, and you can give consent again here at any time.</p>
+              : <p>This document is required to use Canada Casting Studio. After withdrawing, you will be asked to accept it again before continuing. If you want us to stop processing your information entirely, submit a deletion request below instead.</p>}
+          </Modal>
         </section>
 
         <section className="panel panel-pad stack gap-16">

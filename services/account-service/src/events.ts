@@ -44,7 +44,7 @@ export function startConsumers(db: Db, bus: EventBus, log: Logger) {
     }),
     EmailVerified: async (e) => { await db.query('UPDATE profiles SET email_verified = true WHERE user_id = $1', [e.userId]); },
     EmailRequested: async (e) => sendTemplate(log, e.to, e.template, e.data),
-    NotificationRequested: async (e, env) => notify(e.userId, { type: e.type, title: e.title, body: e.body, link: e.link, email: e.email, dedupeKey: `nr:${env.id}`, pref: e.type === 'opportunity' ? 'email_opportunities' : undefined }),
+    NotificationRequested: async (e, env) => notify(e.userId, { type: e.type, title: e.title, body: e.body, link: e.link, email: e.email, dedupeKey: `nr:${env.id}`, pref: e.type === 'admin' ? 'email_opportunities' : undefined }),
     PaymentSucceeded: async (e) => notify(e.userId, { type: 'payment', title: 'Payment received', body: `We received your payment of ${(e.amountCents / 100).toFixed(2)} ${e.currency}. Receipt ${e.receiptNumber}.`, link: '/studio/payments', dedupeKey: `pay-ok:${e.paymentId}`, email: true, pref: 'email_registration' }),
     PaymentFailed: async (e) => notify(e.userId, { type: 'payment', title: 'Payment was not completed', body: 'Your payment could not be completed. No charge was made — you can try again at any time.', link: e.registrationId ? `/studio/registrations/${e.registrationId}` : '/studio', dedupeKey: `pay-fail:${e.paymentId}` }),
     PaymentRefunded: async (e) => notify(e.userId, { type: 'payment', title: 'Refund issued', body: `A refund of ${(e.amountCents / 100).toFixed(2)} has been issued to your original payment method.`, link: '/studio/payments', dedupeKey: `refund:${e.paymentId}:${e.amountCents}`, email: true }),

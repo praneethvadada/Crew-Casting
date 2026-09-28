@@ -29,7 +29,7 @@ Form (kind: master_profile | role_registration | custom)
 
 | Group | Types |
 |---|---|
-| Text | `short_text`, `long_text`, `rich_text` (currently rendered as a textarea) |
+| Text | `short_text`, `long_text`, `rich_text` (WYSIWYG editor; stored as a safe markdown subset, see below) |
 | Number | `number` (integer), `decimal`, `currency`, `height` (cm, 50–250) |
 | Selection | `dropdown`, `radio` (single choice), `checkbox`, `multi_select` (multiple), `yes_no` |
 | Date/time | `date`, `time` (HH:MM), `datetime`, `date_range` |
@@ -120,14 +120,34 @@ stateDiagram-v2
 - **Archiving a form** is refused while any non-archived role uses it.
 - **One Master Profile form:** only one non-archived `master_profile` form may exist.
 
+## Rich text
+
+`rich_text` answers are stored as a small markdown subset, **never HTML**. The subset:
+- `**bold**`, `*italic*`, `[text](https://…)`;
+- `- ` bullets and `1. ` numbered items;
+- a blank line for a new paragraph;
+- `\x` for a literal character.
+
+Tools in `packages/shared/src/form-engine/rich-text.ts`:
+- `richTextToHtml` escapes everything first, then adds only those tags, and allows only `http(s)` and `mailto` links. Its output is therefore safe to insert as HTML.
+- `richTextToPlain` gives the visible text. Length validation (`minLength`/`maxLength`) and `isEmpty` use it.
+
+The web editor (`apps/web/src/forms/RichTextEditor.tsx`) is WYSIWYG: a toolbar over a contentEditable area. Pasting inserts plain text only, and `serialize()` converts the edited DOM back to the stored format.
+
 ## Admin form builder (web)
 
 `/admin/forms` → `/admin/forms/:id` (`apps/web/src/pages/admin/FormBuilder.tsx`, `Inspector.tsx`):
 
 - **Left:** a step list plus a palette of field types grouped as in the table above.
-- **Centre:** sections and fields of the selected step. Steps, sections and fields can be added, duplicated, deleted, enabled or disabled, and moved up or down.
+- **Centre:** sections and fields of the selected step. Steps, sections and fields can be added, duplicated, deleted, and enabled or disabled.
+- **Reordering and moving:**
+  - **drag and drop** fields within a section, into another section, or onto a step in the left rail;
+  - drag sections by their header, and steps in the rail;
+  - the up/down buttons remain for keyboard users.
+
+  (Native drag doesn't work on touch screens.)
 - **Right:** an **inspector** for the selected item. It saves automatically (debounced PATCH) and covers:
-  - label, key, help text, placeholder, required, width, visibility;
+  - label, key, help text, placeholder, required, width, visibility, and the **section** the field belongs to (moves it to another section or step);
   - validation, options (including "Edit as list", one per line), media constraints;
   - conditions, edited visually: field + operator + value, all/any.
 - **Preview** runs the real wizard against the draft.

@@ -1,9 +1,10 @@
 import {
-  getFieldType, isEmptyValue, validateSubmission, visibleFields, visibleStepKeys,
+  getFieldType, isEmptyValue, richTextToPlain, validateSubmission, visibleFields, visibleStepKeys,
   type EvalContext, type FormData, type FormField, type FormSnapshot,
 } from '@ccs/shared/form-engine';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
+import { RichText } from './RichTextEditor';
 import { AssetThumb } from '../components/Media';
 import { Spinner } from '../components/ui';
 import { ApiError } from '../lib/api';
@@ -28,6 +29,7 @@ export function displayValue(f: FormField, v: unknown): string {
     return [o.line1, o.line2, o.city, o.province, o.postalCode, o.country].filter(Boolean).join(', ');
   }
   if (f.type === 'height') return `${v} cm`;
+  if (f.type === 'rich_text') return richTextToPlain(v);
   if (f.type === 'date') return new Date(`${v}T00:00:00`).toLocaleDateString('en-CA', { dateStyle: 'long' });
   return f.options?.length ? opt(v) : String(v);
 }
@@ -248,7 +250,7 @@ export function FormWizard(p: FormWizardProps) {
                               <div className="review-thumbs">
                                 {ids.map((id) => { const a = assets.get(id); return <div className="t" key={id}>{a ? (a.category === 'image' || a.category === 'video' ? <><AssetThumb asset={a} />{a.category === 'video' && <span className="p"><Icon name="play" size={12} /></span>}</> : a.extension.toUpperCase()) : <Spinner size={14} />}</div>; })}
                               </div>
-                            ) : (displayValue(field, raw) || <span className="muted">Not provided</span>))}
+                            ) : field.type === 'rich_text' ? <RichText value={raw} /> : (displayValue(field, raw) || <span className="muted">Not provided</span>))}
                           </dd>
                         </div>
                       );

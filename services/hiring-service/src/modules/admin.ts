@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
 export function registerAdminRoutes(app: FastifyInstance, db: Db) {
   app.get('/admin/stats', async (req) => {
     requireAdmin(req);
-    const [byStatus, byRole, expiring, recent, reqs, threads, series] = await Promise.all([
+    const [byStatus, byRole, expiring, recent, threads, series] = await Promise.all([
       db.query(`SELECT status, count(*)::int AS n FROM registrations GROUP BY status`),
       db.query(`SELECT r.id, r.name, r.slug, count(g.*) FILTER (WHERE g.status IN ('active','expiring_soon'))::int AS active, count(g.*)::int AS total
                 FROM roles r LEFT JOIN registrations g ON g.role_id = r.id WHERE r.status <> 'archived' GROUP BY r.id ORDER BY active DESC, r.name`),
@@ -22,7 +22,6 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db) {
                 FROM registrations g WHERE g.status IN ('active','expiring_soon')`),
       db.query(`SELECT count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new7,
                        count(*) FILTER (WHERE activated_at > now() - interval '7 days')::int AS activated7 FROM registrations`),
-      db.query(`SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*)::int AS total FROM casting_requirements`),
       db.query(`SELECT count(*) FILTER (WHERE staff_unread > 0)::int AS awaiting, count(*)::int AS total FROM threads`),
       db.query(`SELECT to_char(d, 'YYYY-MM-DD') AS day,
                   (SELECT count(*)::int FROM registrations WHERE created_at::date = d::date) AS started,
@@ -34,10 +33,19 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db) {
       byRole: byRole.rows,
       expiring: expiring.rows[0],
       recent: recent.rows[0],
-      requirements: reqs.rows[0],
       threads: threads.rows[0],
       series: series.rows,
     };
+  });
+
+  /** Recipients for an admin announcement: talent with an active registration for a role. */
+  app.get('/admin/audiences/role/:roleId', async (req) => {
+    requireAdmin(req);
+    const rows = (await db.query(
+      `SELECT DISTINCT user_id FROM registrations WHERE role_id = $1 AND status IN ('active','expiring_soon') AND (expires_at IS NULL OR expires_at > now())`,
+      [(req.params as any).roleId],
+    )).rows;
+    return { userIds: rows.map((r) => r.user_id) };
   });
 
   app.get('/admin/settings', async (req) => {

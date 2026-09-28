@@ -59,11 +59,11 @@
 .b-steps .head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 12px; font-size: 16px; font-weight: 700; }
 .b-step { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 12px 10px; border-radius: var(--r-sm); cursor: pointer; border: 1.5px solid transparent; }
 .b-step:hover { background: var(--ivory); }
-.b-step.on { background: var(--gold-wash); border-color: #ecd9ad; }
+.b-step.on { background: var(--gold-wash); border-color: #ecdcb5; }
 .b-step .n { width: 30px; height: 30px; border-radius: 50%; background: var(--cream); display: grid; place-items: center; font-weight: 700; font-size: 14.5px; }
-.b-step.on .n { background: var(--ink); color: var(--ivory); }
+.b-step.on .n { background: var(--burgundy); color: var(--pearl); }
 .b-step .t { font-weight: 600; font-size: 16px; line-height: 1.3; }
-.b-step .t small { display: block; font-size: 13.5px; font-weight: 500; color: var(--ink-3); }
+.b-step .t small { display: block; font-size: 14px; font-weight: 500; color: var(--ink-3); }
 .b-step.off .t { color: var(--ink-3); text-decoration: line-through; }
 .b-step .acts { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
 .b-step:hover .acts, .b-step.on .acts { opacity: 1; }
@@ -159,3 +159,17 @@
 .preview-row .name { font-family: var(--font-display); font-size: 30px; line-height: 1.1; }
 .preview-row .terms { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 15px; color: var(--text-muted); white-space: nowrap; }
 .preview-row .terms strong { color: var(--ink); font-size: 16.5px; }
+.pick-row { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 4px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 16px; cursor: pointer; }
+.pick-row:hover { background: var(--white); }
+.pick-row svg { color: var(--gold-deep); flex: none; }
+
+/* ── Form builder: drag and drop ──────────────────────────────────────── */
+.b-field[draggable='true'], .b-step[draggable='true'], .b-section > header[draggable='true'] { cursor: grab; }
+.b-field[draggable='true']:active, .b-step[draggable='true']:active { cursor: grabbing; }
+.b-section > header .grip { color: var(--taupe); display: inline-flex; margin-right: 4px; }
+.dragging { opacity: .45; }
+.b-field.drop { box-shadow: inset 0 3px 0 var(--gold); }
+.b-step.drop { box-shadow: inset 0 3px 0 var(--gold); background: var(--gold-wash); }
+.b-section.drop { box-shadow: 0 -3px 0 var(--gold); }
+.b-fields.drop-end { box-shadow: inset 0 -3px 0 var(--gold); }
+.b-fields { padding-bottom: 8px; min-height: 16px; }

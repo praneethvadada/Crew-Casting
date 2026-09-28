@@ -50,7 +50,8 @@ Individual form fields may be stricter (see [06-form-engine.md](06-form-engine.m
 
 - **Key format:** `<prefix>/<ownerUserId>/<assetId>/original.<ext>`, with variants under `…/img/` and `…/hls/`.
 - **Changing classification:** owners can make a file more private, but never less private. Restricted always stays restricted.
-- **Admin-only contexts:** `role` and `requirement` images can only be uploaded by admins. They are auto-approved and served publicly through `GET /media/public/assets/:id`, which redirects (302) to a presigned URL.
+- **Admin-only contexts:** `role`, `requirement` and `site` images can only be uploaded by admins. They are auto-approved and served publicly through `GET /media/public/assets/:id?variant=`, which redirects (302) to a presigned URL.
+- **Image library:** `site` is the context for **Imagery & rights** uploads. The rights record for each file (owner, licence, creator, restrictions, expiry, licence document) lives in hiring-service `brand_images`; whether it may be shown is decided there (see [09](09-security-and-privacy.md) and DECISIONS D-17). Licence documents are uploaded as private `general` documents.
 
 ## Processing (`services/media-service/src/processor.ts`)
 
@@ -92,3 +93,16 @@ Individual form fields may be stricter (see [06-form-engine.md](06-form-engine.m
 | CORS | `-s3.allowedOrigins` = `PUBLIC_WEB_URL` | Bucket CORS: `PUT`/`GET` from the web origin; headers `content-type`, `content-length` |
 | Credentials | dev key/secret | IAM user or role limited to this bucket |
 | Worker | in-process (`MEDIA_ROLE=all`) | separate container (`MEDIA_ROLE=worker`) with ffmpeg; API on `MEDIA_ROLE=api` |
+
+## Canadian data residency (enforced)
+- **Where media may live:** outside development, only in AWS S3 in a Canadian region: `ca-central-1` (Montréal) or `ca-west-1` (Calgary). `S3_ENDPOINT` must be empty, and `S3_SSE` must be set.
+- **Startup checks:** the media service refuses to start otherwise. It also verifies the bucket's real location with `GetBucketLocation`, so the IAM user needs `s3:GetBucketLocation`.
+- **Staging exception:** staging may set `DATA_RESIDENCY_CHECK=off` to use an S3-compatible test store. Production is always enforced.
+- **Backups:** `backup.sh` checks the backup bucket's region before every upload, and refuses a custom endpoint in production.
+
+## Data minimisation
+- **Photographs:** the stored original is re-written **without EXIF/GPS metadata**; the resized versions never had it. HEIC/HEIF originals are stored as metadata-free JPEG.
+- **Retention:** an hourly job (`retention.ts`) deletes, from the database and from S3:
+  - uploads never completed, after 24 hours;
+  - files rejected by content or security checks, after 24 hours;
+  - files whose processing failed, after 7 days.

@@ -63,7 +63,7 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
 - A trigger blocks UPDATE and DELETE.
 - `verifyAuditChain()` detects any tampering.
 
-### D-12: Light editorial design; the dark design was rejected
+### D-12: Light editorial design; the dark design was rejected — *Superseded by D-16*
 - **Business feedback:** the first dark UI "looked AI-generated", and its text was too small.
 - **The rule now:**
   - warm ivory base with the logo's gold; dark only in controlled bands (e.g. the footer);
@@ -84,3 +84,72 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
 ### D-15: Money as integer cents; tax in basis points; discount before tax
 - The `quote()` function in `@ccs/shared` (mirrored on the client) is the single pricing formula.
 - The price and validity paid are snapshotted onto the registration at checkout.
+
+### D-16: "Pearl Cinema" design system (third brief)
+- **Supersedes D-12.** Pearl White `#FCFBF7` backgrounds, Warm Ivory `#F6F0E5` alternate surfaces, Champagne Gold `#C89B3C` / Soft Gold `#D6B66A` as restrained accents, Muted Burgundy `#7A3540` only for emphasis and selected states, Warm Taupe `#81796D` for neutral lines.
+- **Fonts:** DM Serif Display for headings, Manrope for everything else. DM Serif has one weight, so `font-synthesis-weight: none` prevents faux bold.
+- **No dark theme at all:** the footer, lightbox, toasts and admin are all light. Near-black `--ink` is used for text only.
+- **Few photographs:** the homepage has at most three; lists and cards carry no images. Layout, rules and type do the work.
+- **Accessibility tweaks to the brief's colours:**
+  - small gold text uses a darker `--gold-deep #8C6A22`, because `#C89B3C` on pearl is below AA;
+  - muted text uses `--ink-3 #6B6358` instead of taupe for the same reason.
+
+### D-17: Rights-tracked image library; placeholders never reach production
+- Every public or brand photograph is a `brand_images` record holding owner, licence source and type, creator, restrictions, expiry, credit and a licence document.
+- Real images must be uploaded to our storage. External URLs are only allowed for records flagged `is_placeholder`.
+- The server decides what may be shown:
+  - archived images are never served;
+  - expired licences are never served;
+  - placeholders are never served when `APP_ENV=production`.
+- In those cases the web app shows typographic fallbacks.
+- **Why:** the brief forbids unlicensed images in production and requires the client to keep rights documentation.
+
+### D-18: `cover_image_url` stores the resolved, servable URL
+- `roles` and `casting_requirements` keep `cover_image_id` (the library reference) and `cover_image_url` (the URL that may be served right now, or NULL).
+- `syncImageUrls()` recomputes it at startup, after image or assignment changes, and in the 15-minute lifecycle sweep.
+- **Why:** every existing read path (registrations, casting profiles, opportunities) keeps working without joins, while licence expiry still takes effect automatically.
+
+### D-19: One Dockerfile, GHCR images tagged by git SHA, SSH deploy with auto-rollback
+- A single multi-stage `Dockerfile` builds every backend service (`SERVICE` build arg) and the Nginx web image, so dependencies and the build stay identical across services.
+- CI pushes to GitHub Container Registry with the tag = git SHA. The VPS pulls exactly that SHA, so every deploy is traceable and any earlier version can be redeployed.
+- `deploy.sh` owns the release on the server: pull, `up -d`, a health gate on `/healthz`, and automatic rollback to the previous SHA.
+- **Why:** it is the simplest reliable path on a single Hostinger VPS (no Kubernetes). The same images later run on EC2 or Kubernetes unchanged.
+
+### D-20: Least-privilege configuration per container
+- The production compose lists each service's environment explicitly; there is no shared `env_file`. Only auth receives the JWT private key, only payment the Stripe keys, and only media the S3 keys.
+- Only Nginx publishes ports. Postgres and Redis are reachable only on the internal network.
+- Containers run as non-root with `no-new-privileges` and all capabilities dropped.
+
+### D-21: Rich text is stored as an escaped markdown subset, not HTML
+- The editor is WYSIWYG, but it serialises to `**bold**`, `*italic*`, lists and `[links](https://…)`. The renderer escapes all input before adding its few tags.
+- **Why:** talent-entered text is shown to admins and casting staff. Storing HTML would require a server-side sanitiser (heavy, and easy to get wrong). The escape-first design is safe by construction and keeps answers readable in exports.
+
+### D-22: Casting visibility follows the Casting Visibility Consent
+- The account service reports `castingVisible` per profile, and the hiring service filters casting-professional views on it. Admins keep full visibility, with a marker.
+- **Why:** PIPEDA-minded consent must have a real effect. Withdrawing consent should stop disclosure to third parties (productions) without deleting the account.
+
+### D-23: No casting calls — productions browse profiles, the studio makes contact
+- **Business decision (2026-09-28):** Canada Casting Studio does not publish production requirements or accept applications. Directors and producers (`casting` accounts) browse the profiles of talent with active registrations. When they are interested, the studio contacts the talent through Messages.
+- **Removed:**
+  - the public "productions casting now" list;
+  - the talent "Casting Calls" section and applications;
+  - the admin casting-call editor and matching;
+  - the `CastingRequirementCreated` event and the casting-call seed data.
+- The tables were dropped by migration `003_remove_casting_calls.sql`. The platform wasn't live, so only test data was lost.
+- The talent email preference `email_opportunities` now controls studio announcements.
+- D-18 now applies to `roles` only.
+
+### D-24: Stripe is the payment gateway
+- **Owner decision (2026-09-28).** The Moneris stub was removed. `mock` stays for development and tests only.
+- **Production refuses** the mock provider and Stripe test keys.
+- Stripe Checkout is hosted (PCI SAQ-A), so card data never reaches our servers.
+
+### D-25: Personal data and media are stored in Canada, enforced in code
+- **Owner requirement:** strict data handling, with media stored on Canadian servers only.
+- **Media and backups:** outside development they may only be stored in AWS S3 `ca-central-1`/`ca-west-1`. The media service refuses to start otherwise, verifies the bucket's real region at startup, and requires SSE. `backup.sh` verifies the backup bucket's region before every upload.
+- **Data minimisation:** EXIF/GPS is stripped from stored originals, and an hourly retention job removes abandoned, rejected and failed uploads.
+- **Consequence:** the application server, which holds PostgreSQL, must also be in Canada. Hostinger VPS offers no Canadian location (checked on Hostinger's server-locations page on 2026-09-28), so production hosting must move to a Canadian VPS or AWS `ca-central-1`.
+
+### D-26: Legal documents are Canadian (v2026.2)
+- Terms, Privacy Policy and Casting Visibility Consent are written for a Canadian corporation: PIPEDA, Law 25, CASL, provincial consumer protection, CAD with GST/HST, Canadian data storage and cross-border disclosure (Stripe, email, Cloudflare).
+- The text is kept in `legal-documents.ts` and is subject to counsel review.

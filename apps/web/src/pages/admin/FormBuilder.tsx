@@ -34,6 +34,9 @@ export default function FormBuilder() {
   const [confirm, setConfirm] = useState<{ title: string; body: string; run: () => Promise<void> } | null>(null);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
+  // Drag and drop (up/down buttons remain for keyboard users).
+  const [drag, setDrag] = useState<{ kind: 'step' | 'section' | 'field'; id: string } | null>(null);
+  const [over, setOver] = useState<string | null>(null);
 
   const d = detail.data;
   const tree = d?.tree ?? null;
@@ -79,6 +82,36 @@ export default function FormBuilder() {
     return run(() => put(url, { ids: n }));
   };
 
+  const sectionOfField = (fid: string) => steps.flatMap((s) => s.sections).find((sec) => sec.fields.some((f) => f.id === fid));
+  const sectionOptions = steps.flatMap((s, i) => s.sections.map((sec) => ({ id: sec.id, label: `Step ${i + 1} · ${s.title} — ${sec.title}` })));
+  /** Insert `id` before `beforeId` (or at the end) in a list of ids. */
+  const place = (ids: string[], id: string, beforeId: string | null) => {
+    const rest = ids.filter((x) => x !== id);
+    const at = beforeId ? rest.indexOf(beforeId) : -1;
+    return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
+  };
+  /** Move a field into `targetSectionId`, before `beforeId` (null = end). */
+  const moveField = (fieldId: string, targetSectionId: string, beforeId: string | null) => {
+    const from = sectionOfField(fieldId);
+    const target = steps.flatMap((s) => s.sections).find((sec) => sec.id === targetSectionId);
+    if (!from || !target || fieldId === beforeId) return;
+    return run(async () => {
+      if (from.id !== target.id) await patch(`/hiring/admin/fields/${fieldId}`, { sectionId: target.id });
+      await put(`/hiring/admin/sections/${target.id}/fields/order`, { ids: place(target.fields.map((f) => f.id), fieldId, beforeId) });
+    }, from.id !== target.id ? `Moved to “${target.title}”` : undefined);
+  };
+  const dragProps = (kind: 'step' | 'section' | 'field', id: string) => editable ? {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); setDrag({ kind, id }); },
+    onDragEnd: () => { setDrag(null); setOver(null); },
+  } : {};
+  /** Drop target: accepts the given drag kinds and highlights itself. */
+  const dropProps = (key: string, accepts: ('step' | 'section' | 'field')[], onDrop: (d: { kind: 'step' | 'section' | 'field'; id: string }) => void) => editable ? {
+    onDragOver: (e: React.DragEvent) => { if (drag && accepts.includes(drag.kind)) { e.preventDefault(); e.stopPropagation(); if (over !== key) setOver(key); } },
+    onDragLeave: () => { if (over === key) setOver(null); },
+    onDrop: (e: React.DragEvent) => { if (!drag || !accepts.includes(drag.kind)) return; e.preventDefault(); e.stopPropagation(); const d0 = drag; setDrag(null); setOver(null); onDrop(d0); },
+  } : {};
+
   return (
     <div>
       <div className="crumbs"><Link to="/admin/forms">Form builder</Link><Icon name="chevron" size={14} /><span>{d.form.kind === 'master_profile' ? 'Master Profile form' : 'Role registration form'}</span></div>
@@ -112,7 +145,14 @@ export default function FormBuilder() {
         <nav className="b-steps" aria-label="Steps">
           <div className="head"><span>Steps</span><span className="muted xsmall">{steps.length}</span></div>
           {steps.map((s, i) => (
-            <div key={s.id} className={`b-step ${s.id === step?.id ? 'on' : ''} ${s.enabled ? '' : 'off'}`} onClick={() => { setStepId(s.id); setSel({ kind: 'step', id: s.id }); }}>
+            <div key={s.id} className={`b-step ${s.id === step?.id ? 'on' : ''} ${s.enabled ? '' : 'off'} ${over === `step:${s.id}` ? 'drop' : ''} ${drag?.id === s.id ? 'dragging' : ''}`} onClick={() => { setStepId(s.id); setSel({ kind: 'step', id: s.id }); }}
+              {...dragProps('step', s.id)}
+              {...dropProps(`step:${s.id}`, ['step', 'field'], (d0) => {
+                if (d0.kind === 'step') { if (d0.id !== s.id) run(() => put(`/hiring/admin/forms/${id}/steps/order`, { ids: place(steps.map((x) => x.id), d0.id, s.id) })); return; }
+                const last = s.sections[s.sections.length - 1];
+                if (!last) { toast('Add a section to that step first', 'error'); return; }
+                moveField(d0.id, last.id, null);
+              })}>
               <span className="n">{i + 1}</span>
               <span className="t">{s.title}<small>{s.sections.length} section{s.sections.length === 1 ? '' : 's'} · {s.sections.reduce((n, x) => n + x.fields.length, 0)} fields</small></span>
               {editable && (
@@ -147,8 +187,10 @@ export default function FormBuilder() {
           )}
 
           {step?.sections.map((sec, si) => (
-            <section key={sec.id} className={`b-section ${sel?.id === sec.id ? 'sel' : ''} ${sec.enabled ? '' : 'off'}`}>
-              <header>
+            <section key={sec.id} className={`b-section ${sel?.id === sec.id ? 'sel' : ''} ${sec.enabled ? '' : 'off'} ${over === `sec:${sec.id}` ? 'drop' : ''} ${drag?.id === sec.id ? 'dragging' : ''}`}
+              {...dropProps(`sec:${sec.id}`, ['section'], (d0) => { if (d0.id !== sec.id) run(() => put(`/hiring/admin/steps/${step.id}/sections/order`, { ids: place(step.sections.map((x) => x.id), d0.id, sec.id) })); })}>
+              <header {...dragProps('section', sec.id)} title={editable ? 'Drag to reorder sections' : undefined}>
+                {editable && <span className="grip" aria-hidden><Icon name="drag" size={16} /></span>}
                 <span className="title" style={{ flex: 1, fontSize: 24, color: sec.enabled ? undefined : 'var(--ink-3)', cursor: 'pointer' }} onClick={() => setSel({ kind: 'section', id: sec.id })}>{sec.title}</span>
                 {sec.conditions?.rules?.length ? <span className="visibility-hint" title="Shown conditionally"><Icon name="flag" size={14} /> Conditional</span> : null}
                 {!sec.enabled && <span className="visibility-hint">Disabled</span>}
@@ -162,12 +204,13 @@ export default function FormBuilder() {
                   </div>
                 )}
               </header>
-              <div className="b-fields">
+              <div className={`b-fields ${over === `end:${sec.id}` ? 'drop-end' : ''}`} {...dropProps(`end:${sec.id}`, ['field'], (d0) => moveField(d0.id, sec.id, null))}>
                 {sec.fields.map((f, fi) => {
                   const t = typeOf(f.type);
                   return (
-                    <div key={f.id} className={`b-field ${sel?.id === f.id ? 'sel' : ''} ${f.enabled ? '' : 'off'}`} onClick={() => setSel({ kind: 'field', id: f.id })}>
-                      <span className="ico"><Icon name={iconForType(t)} size={19} /></span>
+                    <div key={f.id} className={`b-field ${sel?.id === f.id ? 'sel' : ''} ${f.enabled ? '' : 'off'} ${over === `f:${f.id}` ? 'drop' : ''} ${drag?.id === f.id ? 'dragging' : ''}`} onClick={() => setSel({ kind: 'field', id: f.id })}
+                      {...dragProps('field', f.id)} {...dropProps(`f:${f.id}`, ['field'], (d0) => moveField(d0.id, sec.id, f.id))}>
+                      <span className="ico" title={editable ? 'Drag to reorder, or drop into another section or step' : undefined}><Icon name={iconForType(t)} size={19} /></span>
                       <div style={{ minWidth: 0 }}>
                         <div className="lbl">{f.label}</div>
                         <div className="sub">
@@ -200,7 +243,8 @@ export default function FormBuilder() {
 
         {/* Inspector (stretched cell so the sticky panel can follow the canvas) */}
         <div style={{ alignSelf: 'stretch' }}>
-          {selField ? <FieldInspector key={selField.id} field={selField} types={types.data.types} candidates={before(selField.id)} allowRole={isRoleForm} readOnly={!editable} onSaved={refresh} onClose={() => setSel(null)} />
+          {selField ? <FieldInspector key={selField.id} field={selField} types={types.data.types} candidates={before(selField.id)} allowRole={isRoleForm} readOnly={!editable} onSaved={refresh} onClose={() => setSel(null)}
+              sections={sectionOptions} sectionId={sectionOfField(selField.id)?.id} onMove={(target) => { moveField(selField.id, target, null); const st = steps.find((x) => x.sections.some((y) => y.id === target)); if (st) setStepId(st.id); }} />
             : selSection ? <SectionInspector key={selSection.id} section={selSection} candidates={before(undefined, selSection.id)} allowRole={isRoleForm} readOnly={!editable} onSaved={refresh} onClose={() => setSel(null)} />
             : selStep ? <StepInspector key={selStep.id} step={selStep} readOnly={!editable} onSaved={refresh} onClose={() => setSel(null)} />
             : (

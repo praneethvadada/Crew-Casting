@@ -200,7 +200,7 @@ export function ImageEditor({ image, onSaved, onCancel }: { image?: BrandImage |
   );
 }
 
-/** Choose an image from the library (or add a new one) for a role, casting call or website slot. */
+/** Choose an image from the library (or add a new one) for a role or website slot. */
 export function ImagePicker({ open, onClose, onPick, title = 'Choose a photograph' }: { open: boolean; onClose: () => void; onPick: (img: BrandImage) => void; title?: string }) {
   const lib = useLibrary('active');
   const [adding, setAdding] = useState(false);
@@ -232,7 +232,7 @@ export function ImagePicker({ open, onClose, onPick, title = 'Choose a photograp
   );
 }
 
-/** Cover-image field for role and casting-call editors. */
+/** Cover-image field for the role editor. */
 export function CoverField({ imageId, imageUrl, onChange, hint }: { imageId: string | null; imageUrl: string | null; onChange: (img: BrandImage | null) => void; hint: ReactNode }) {
   const [open, setOpen] = useState(false);
   const lib = useLibrary('active');

@@ -20,7 +20,7 @@
 1. **Gateway (coarse):**
    - public allow-list;
    - JWT required for everything else;
-   - `/admin/*` needs `admin` or `super_admin`, except that `casting` may use `hiring/admin/{talent,requirements,threads,applications}`;
+   - `/admin/*` needs `admin` or `super_admin`, except that `casting` may use `hiring/admin/{talent,threads}` (talent search and messages);
    - `/internal/*` always returns 404;
    - verified email required for checkout.
 2. **Services (fine-grained):**
@@ -35,7 +35,7 @@
 - **Gateway:** helmet (strict CSP for API responses, `frame-ancestors 'none'`, `CORP same-site`, HSTS with preload in production); CORS limited to `CORS_ORIGINS` with credentials; request body limit 5 MB (2 MB per service).
 - **Rate limits (Redis):** 300 requests per minute per IP globally, plus the stricter per-endpoint limits in [02-architecture.md](02-architecture.md).
 - **TLS:** terminated at Nginx behind Cloudflare in production (see [11-deployment.md](11-deployment.md)).
-- **Still to do:** a content-security policy for the web app itself (Nginx), set at deployment time.
+- **Web app CSP and headers:** set in Nginx (`infra/nginx/templates/default.conf.template`): HSTS, `X-Frame-Options: DENY`, nosniff, a referrer policy, a permissions policy, and a CSP that allows only self, Google Fonts and the S3 origin (plus `CSP_EXTRA_SOURCES`). Behind Cloudflare, the client IP comes from `CF-Connecting-IP`, so restrict 80/443 to Cloudflare IPs.
 
 ## Audit log
 
@@ -66,6 +66,11 @@
   - Casting professionals only see talent with an active registration.
   - Of that talent, they see only `public` fields and approved `public` media.
   - Email, phone and `private` or `restricted` answers are never sent to them (`projectForViewer`, `/internal/profiles/batch?viewer=casting`, media `allowedFor`).
+- **Consent withdrawal:**
+  - Talent can withdraw any consent in Settings.
+  - Withdrawing the **Casting Visibility Consent** hides them from casting professionals (search and profiles) until they accept it again. Their registrations and data are kept.
+  - Admins still see them, marked "Hidden from casting".
+  - Withdrawing Terms or Privacy puts the document back in the "accept to continue" state; the confirmation points to a deletion request instead.
 - **Data classification:** `public`, `private` and `restricted` apply both to form fields and to media (separate S3 prefixes). Images are stripped of EXIF/GPS on processing.
 - **Individual rights:**
   - Talent file access, export, correction or deletion requests at `/studio/settings`. Each gets a 30-day due date.
@@ -73,6 +78,38 @@
   - Self-service JSON export is available at `GET /accounts/me/data-export`.
   - *Gap:* deletion is not yet automated across services (see STATUS).
 - **Legal text:** the seeded documents (v2026.1) are **drafts** that must be reviewed by Canadian privacy counsel before launch.
+
+## Canadian data residency
+- **Media and backups:** enforced to stay in AWS Canada regions (see [08-media.md](08-media.md)).
+- **The database:** the server's location must also be in Canada. **Hostinger VPS has no Canadian data centre**, so hosting must be a Canadian VPS or AWS in `ca-central-1` (see STATUS, open decisions).
+- **Processing outside Canada:** Stripe (payments), the email provider and Cloudflare (network) may process data outside Canada. This is disclosed in the Privacy Policy, as PIPEDA requires.
+
+## Legal documents (v2026.2, Canadian)
+Terms, Privacy Policy and Casting Visibility Consent live in `services/account-service/src/legal-documents.ts`. They cover:
+- PIPEDA, Québec Law 25 and CASL;
+- provincial consumer protection, CAD and GST/HST;
+- Stripe, data stored in Canada, and retention (30 days after a deletion request, six years for tax records, 30-day backups);
+- the Privacy Commissioner complaint route, and an 18+ age limit.
+
+They are drafts: counsel must review them and fill in the [bracketed] items. Seeding publishes them and retires older versions, and users are asked to accept the new version.
+
+## Image rights (commercial use)
+
+The brief requires that only client-owned, commissioned, properly licensed or approved generated images are used, and that the client keeps rights documentation.
+- **Where it lives:** every public photograph is a record in **Admin → Imagery & rights** (`brand_images`). It holds the origin, copyright owner, licence source and type, creator, usage restrictions, expiry, public credit and an uploaded licence or release document.
+- **Rights required to save:** a non-placeholder image cannot be saved without an origin, copyright owner and licence type. It must also be uploaded to our storage rather than linked from another site.
+- **What is never served:**
+  - archived images;
+  - images whose licence has expired (re-checked every 15 minutes);
+  - temporary placeholders when `APP_ENV=production`.
+
+  Pages fall back to typographic layouts instead.
+- **Audit:** all library changes are audited (`admin.image_*`, `admin.site_image_changed`).
+- **Current state:** the seeded imagery is Unsplash placeholder photography with no model or property releases. It is flagged for replacement before launch.
+
+## Rich text and exports
+- Rich-text answers are stored as an escaped markdown subset and rendered escape-first, so user input can't inject markup or scripts into admin or casting screens. Only `http(s)` and `mailto` links survive.
+- The CSV exports neutralise values that start with `=`, `+`, `-` or `@` (formula injection).
 
 ## Payments security
 
@@ -98,7 +135,6 @@
 
 See **STATUS.md → P0/P1**:
 - VPS hardening;
-- a CSP for the web app;
 - a JWT key-rotation procedure;
 - enabling ClamAV;
 - off-site encrypted backups;

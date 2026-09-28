@@ -11,8 +11,8 @@ const describe = (a: any) => {
     'auth.signup': 'New account created', 'auth.login': 'Signed in', 'auth.login_failed': 'Failed sign-in attempt', 'auth.email_verified': 'Email verified',
     'admin.form_published': 'Published a form', 'admin.form_created': 'Created a form', 'admin.role_created': 'Created a role', 'admin.role_published': 'Published a role',
     'admin.role_pricing_changed': 'Changed role pricing', 'admin.role_updated': 'Updated a role', 'admin.registration_verified': 'Verified a registration',
-    'admin.payment_refunded': 'Issued a refund', 'admin.user_updated': 'Changed an account', 'casting.requirement_created': 'Created a casting call',
-    'casting.requirement_status': 'Changed a casting call status', 'admin.profile_viewed': 'Viewed a master profile', 'admin.user_viewed': 'Viewed a user',
+    'admin.payment_refunded': 'Issued a refund', 'admin.user_updated': 'Changed an account',
+    'admin.profile_viewed': 'Viewed a master profile', 'admin.user_viewed': 'Viewed a user',
     'admin.registration_viewed': 'Viewed a registration', 'admin.restricted_document_viewed': 'Opened a restricted document', 'casting.profile_accessed': 'Opened a casting profile',
   };
   return map[a.action] ?? a.action.replace(/[._]/g, ' ');
@@ -67,7 +67,7 @@ export default function Dashboard() {
         <Kpi label="Expiring in 30 days" value={hiring.data.expiring.within30} sub={`${r.expired ?? 0} already expired`} to="/admin/registrations?status=expiring_soon" />
         <Kpi label="Payments needing attention" value={pending + failed} sub={`${pending} pending · ${failed} failed`} to="/admin/payments?status=failed" />
         <Kpi label="Media processing" value={processing} sub={`${mediaFailed} failed or rejected`} to="/admin/media" />
-        <Kpi label="Open casting calls" value={hiring.data.requirements.open} sub={`${hiring.data.requirements.total} in total`} to="/admin/opportunities" />
+        <Kpi label="Conversations awaiting reply" value={hiring.data.threads.awaiting} sub={`${hiring.data.threads.total} conversations in total`} to="/admin/messages" />
       </div>
 
       <div className="admin-grid-2">

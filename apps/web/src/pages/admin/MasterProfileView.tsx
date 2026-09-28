@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { RichText } from '../../forms/RichTextEditor';
 import { getFieldType, type FormSnapshot } from '@ccs/shared/form-engine';
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
@@ -35,7 +36,7 @@ export function AnswersView({ form, data }: { form: FormSnapshot; data: Record<s
                             return <button type="button" className="t" key={id} onClick={() => a && a.status === 'ready' && setPreview(a)} style={{ border: 0, cursor: 'zoom-in' }}>{a ? (a.category === 'image' || a.category === 'video' ? <AssetThumb asset={a} /> : a.classification === 'restricted' ? <Icon name="lock" /> : a.extension.toUpperCase()) : '…'}</button>;
                           })}
                         </div>
-                      ) : displayValue(f, v) || <span className="muted">—</span>}
+                      ) : f.type === 'rich_text' ? <RichText value={v} /> : displayValue(f, v) || <span className="muted">—</span>}
                     </dd>
                   </div>
                 );

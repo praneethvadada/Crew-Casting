@@ -28,7 +28,7 @@ export default function Settings() {
         </Card>
         <Card title="Staff accounts">
           <div className="stack gap-16">
-            <p className="muted">Create accounts for casting professionals (talent search, casting calls, messages) or administrators{user?.role !== 'super_admin' ? ' (super administrators only)' : ''}.</p>
+            <p className="muted">Create accounts for casting professionals (talent search and messages) or administrators{user?.role !== 'super_admin' ? ' (super administrators only)' : ''}.</p>
             <ErrorNote error={staffErr} />
             <div className="form-grid">
               <Field label="First name"><input className="input" value={staff.firstName} onChange={(e) => setStaff({ ...staff, firstName: e.target.value })} /></Field>

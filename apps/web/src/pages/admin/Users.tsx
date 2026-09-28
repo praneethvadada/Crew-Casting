@@ -5,7 +5,7 @@ import { Status } from '../../components/ui';
 import { get } from '../../lib/api';
 import { date } from '../../lib/format';
 import { useDebounced } from '../../lib/hooks';
-import { AdminPage, Pager, Person } from './kit';
+import { AdminPage, Pager, Person, ExportButton } from './kit';
 
 const ROLE_LABEL: Record<string, string> = { talent: 'Talent', casting: 'Casting professional', admin: 'Administrator', super_admin: 'Super administrator' };
 
@@ -21,7 +21,12 @@ export default function Users() {
     queryFn: () => get<{ items: any[]; total: number; page: number; pageSize: number }>(`/auth/admin/users?q=${encodeURIComponent(dq)}&role=${role}&status=${status}&page=${page}`),
   });
   return (
-    <AdminPage title="Users" intro="Every account on the platform. Open a user to see their Master Profile, role registrations, media, payments and history.">
+    <AdminPage title="Users" intro="Every account on the platform. Open a user to see their Master Profile, role registrations, media, payments and history."
+      actions={<ExportButton name="users" path={`/auth/admin/users?q=${encodeURIComponent(dq)}&role=${role}&status=${status}`} columns={[
+        ['User ID', (u: any) => u.id], ['First name', (u: any) => u.firstName], ['Last name', (u: any) => u.lastName], ['Email', (u: any) => u.email],
+        ['Account type', (u: any) => u.role], ['Status', (u: any) => u.status], ['Email verified', (u: any) => (u.emailVerified ? 'yes' : 'no')],
+        ['Joined', (u: any) => u.createdAt], ['Last sign-in', (u: any) => u.lastLoginAt],
+      ]} />}>
       <div className="toolbar">
         <input className="input search" placeholder="Search by name or email" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         <select className="select" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}>

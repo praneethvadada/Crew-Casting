@@ -12,7 +12,7 @@
 npm install
 npm run keys          # writes .env from .env.example with fresh dev secrets (JWT keys, DB/S3 passwords, admin password)
 npm run infra:up      # Postgres 17 (5 DBs), Redis 7, SeaweedFS (S3 on :9000), Mailpit (:1025 SMTP, :8025 UI)
-npm run seed          # migrations + super admin, legal docs, master form, 8 roles with forms, 4 casting calls
+npm run seed          # migrations + super admin, legal docs, master form, 8 roles with forms, image placeholders
 npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 ```
 
@@ -32,13 +32,16 @@ npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 | `npm run seed` | Idempotent. Safe to re-run. |
 | `node infra/scripts/smoke.mjs` | End-to-end test through the gateway. It needs the dev stack running and uses Mailpit and the mock payment provider. |
 | `npm run typecheck` | Typecheck every workspace |
+| `npm test --workspaces --if-present` | Unit tests (Stripe webhook signature verification) |
 | `npm run build` | Build shared, then all services and the web app |
 | `npm run infra:down` | Stop the infrastructure containers (data is kept in volumes) |
+| `node infra/scripts/gen-prod-env.mjs --domain <d> --admin-email <e>` | Production settings file with fresh secrets (see 12-go-live-setup) |
+| `./infra/aws/setup-aws.sh --domain <d> --env prod --ses` | One-time AWS setup in Canada (run with your AWS admin login) |
 | `node infra/scripts/brand-assets.cjs apps/web/public/brand` | Regenerate every logo and icon file from `infra/brand/ccs-logo-source.png` |
 
 **Claude preview:** `.claude/launch.json` defines a `web` configuration that runs Vite on port 5173.
 
-## What the smoke test covers (56 checks)
+## What the smoke test covers (77 checks)
 
 1. **Public catalogue:**
    - roles and legal documents load;
@@ -57,13 +60,26 @@ npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
    - video processing runs;
    - checkout is idempotent;
    - the mock checkout completes and the registration becomes **active** with a receipt number.
-6. **Casting preview:** contact data is hidden, signed media is included, opportunities are listed, notifications exist.
+6. **Casting preview:** contact data is hidden, signed media is included, casting calls are confirmed removed (404), notifications exist.
 7. **Admin:**
    - talent are forbidden from admin routes; admin login, stats and revenue work;
    - the form builder flow works: create, add fields with conditions, duplicate, publish v1;
    - a new role is created, published and visible in the catalogue;
    - published versions are read-only; editing creates a draft v2 while v1 stays live;
    - archiving the test role works, and the audit trail is recorded.
+8. **Announcements, messaging, consent:**
+   - a role audience;
+   - a broadcast reaches the talent in-app, and its history is recorded;
+   - staff close a thread, and a reply reopens it;
+   - withdrawing Casting Visibility hides the talent from casting, and re-accepting restores them;
+   - list paging for CSV export.
+9. **Image rights:**
+   - website image slots are public;
+   - a library image without a rights record is refused;
+   - a licensed image is added;
+   - a role cover is served from the library;
+   - an in-use image can't be archived;
+   - an expired licence stops the image being served.
 
 The smoke test creates a test user and a "Horse Rider Registration …" form and role on every run, and archives the role at the end. The strict signup rate limit is 5 per minute per IP. If you run the test repeatedly, clear it with:
 
@@ -102,19 +118,32 @@ Every service validates its env with zod at startup and exits on invalid config.
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | media | dev values | In production, an IAM user limited to the bucket |
 | `S3_SSE` | media | empty | `AES256` or `aws:kms` in production |
 | `SIGNED_URL_TTL_SECONDS` | media | `600` | Lifetime of presigned GET URLs |
+| `DATA_RESIDENCY_CHECK` | media | `on` | Staging only: `off` allows an S3-compatible test store. Production always requires AWS S3 in Canada with SSE. |
 | `MEDIA_ROLE` | media | `all` | `all`, `api` or `worker` |
 | `MEDIA_AUTO_APPROVE` | media | `true` | Whether media is approved without moderation |
 | `MALWARE_SCANNER` | media | `none` | `clamav` to scan every upload |
 | `CLAMAV_HOST` / `CLAMAV_PORT` | media | `clamav` / `3310` | |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | media | `ffmpeg` / `ffprobe` | |
-| `PAYMENT_PROVIDER` | payment | `mock` | `mock`, `stripe` or `moneris` (stub) |
+| `PAYMENT_PROVIDER` | payment | `mock` | `stripe` (the gateway) or `mock` (development only; refused in production) |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | payment | empty | Required when the provider is `stripe` |
-| `MONERIS_STORE_ID` / `MONERIS_API_TOKEN` | payment | empty | |
 | `DEFAULT_CURRENCY` | hiring | `CAD` | |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | account | Mailpit `localhost:1025` | |
 | `MAIL_FROM` | account | `Canada Casting Studio <no-reply@canadacastingstudio.com>` | |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | auth seed | generated | For development and staging bootstrap only |
 | `VITE_API_URL` | web | empty | Empty means same origin, via the Vite proxy or Nginx |
+
+**Production-only variables** (in `.env.production.example`, used by `docker-compose.yml`):
+
+| Variable | Purpose |
+|---|---|
+| `DOMAIN` | Nginx server name |
+| `REGISTRY` / `IMAGE_TAG` | Which images to run; `deploy.sh` sets `IMAGE_TAG` |
+| `CSP_EXTRA_SOURCES` | Extra image hosts allowed by the CSP (staging placeholders) |
+| `BACKUP_S3_BUCKET`, `BACKUP_PREFIX`, `BACKUP_HOUR_UTC`, `BACKUP_SSE`, `BACKUP_AWS_*`, `BACKUP_S3_ENDPOINT` | Nightly backups |
+
+`S3_SSE` and `BACKUP_SSE` default to `AES256` in production. Set them to an empty value to disable encryption for S3-compatible test stores.
+
+To run the production images locally, use `docker compose build`, then `docker compose --env-file <file> up -d`. You need `certs/origin.pem` and `origin.key` (a self-signed certificate is fine locally), then point the smoke test at them with `API=https://localhost/api/v1 NODE_TLS_REJECT_UNAUTHORIZED=0 node infra/scripts/smoke.mjs`.
 
 ## Troubleshooting
 

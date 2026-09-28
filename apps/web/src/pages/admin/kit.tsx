@@ -1,8 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { useDocumentTitle } from '../../lib/hooks';
 import { initials } from '../../lib/format';
+import { downloadCsv, fetchAllPages, stamp, toCsv, type Column } from '../../lib/csv';
+import { Spinner, useToast } from '../../components/ui';
 
 export function AdminPage({ title, intro, crumbs, actions, children }: { title: ReactNode; intro?: ReactNode; crumbs?: { to: string; label: string }[]; actions?: ReactNode; children: ReactNode }) {
   useDocumentTitle(typeof title === 'string' ? `${title} · Operations` : 'Operations');
@@ -95,3 +97,18 @@ export function Field({ label, hint, children, full }: { label: string; hint?: R
 }
 
 export const shortId = (id?: string | null) => (id ? id.slice(0, 8) : '—');
+
+/** "Export CSV" for a paginated admin list — exports every row matching the current filters. */
+export function ExportButton<T>({ path, name, columns }: { path: string; name: string; columns: Column<T>[] }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  async function run() {
+    setBusy(true);
+    try {
+      const rows = await fetchAllPages<T>(path);
+      downloadCsv(`ccs-${name}-${stamp()}.csv`, toCsv(rows, columns));
+      toast(`Exported ${rows.length} row${rows.length === 1 ? '' : 's'}`);
+    } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(false); }
+  }
+  return <button className="btn btn-outline btn-sm" onClick={run} disabled={busy}>{busy ? <Spinner size={16} /> : <Icon name="receipt" size={16} />} Export CSV</button>;
+}

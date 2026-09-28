@@ -1,3 +1,4 @@
+import { richTextToPlain } from './rich-text.js';
 import type { FormField, MediaInfo } from './types.js';
 
 export type FieldGroup = 'text' | 'number' | 'selection' | 'datetime' | 'contact' | 'media' | 'other' | 'layout';
@@ -148,7 +149,12 @@ export function isEmptyValue(field: FormField, v: unknown): boolean {
 const builtIns: FieldTypeDefinition[] = [
   { type: 'short_text', label: 'Short text', group: 'text', validate: textRules },
   { type: 'long_text', label: 'Long text', group: 'text', validate: textRules },
-  { type: 'rich_text', label: 'Rich text', group: 'text', validate: textRules },
+  {
+    type: 'rich_text', label: 'Rich text', group: 'text',
+    // Stored as a safe markdown subset; limits apply to the visible text, not the formatting marks.
+    isEmpty: (v) => !richTextToPlain(v).trim(),
+    validate: (v, f) => (isStr(v) && v.length > 50_000 ? 'This text is too long' : textRules(isStr(v) ? richTextToPlain(v) : v, f)),
+  },
   { type: 'number', label: 'Number', group: 'number', validate: (v, f) => numberRules(v, f, true) },
   { type: 'decimal', label: 'Decimal', group: 'number', validate: (v, f) => numberRules(v, f, false) },
   { type: 'currency', label: 'Currency amount', group: 'number', validate: (v, f) => numberRules(v, f, false) },

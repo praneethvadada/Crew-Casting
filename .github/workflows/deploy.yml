@@ -1,0 +1,159 @@
+name: Deploy
+
+# Every push to main that passes CI is built into images, pushed to GHCR and
+# deployed to the VPS. "Run workflow" can also redeploy any earlier version
+# (tag = git SHA) or roll back to the previous one.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Deploy an existing image tag (git SHA) or 'rollback'. Leave empty to build the selected branch."
+        required: false
+        default: ""
+      seed:
+        description: "First deploy only: create the first admin, legal documents, master form and roles"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: Build & push ${{ matrix.name }}
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag == '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: api-gateway, context: ., file: Dockerfile, target: service, service: api-gateway }
+          - { name: auth-service, context: ., file: Dockerfile, target: service, service: auth-service }
+          - { name: account-service, context: ., file: Dockerfile, target: service, service: account-service }
+          - { name: hiring-service, context: ., file: Dockerfile, target: service, service: hiring-service }
+          - { name: payment-service, context: ., file: Dockerfile, target: service, service: payment-service }
+          - { name: media-service, context: ., file: Dockerfile, target: service, service: media-service }
+          - { name: web, context: ., file: Dockerfile, target: web, service: "" }
+          - { name: backup, context: infra/backup, file: infra/backup/Dockerfile, target: "", service: "" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Registry name
+        run: echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-args: ${{ matrix.service && format('SERVICE={0}', matrix.service) || '' }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/ccs-${{ matrix.name }}:${{ github.event.workflow_run.head_sha || github.sha }}
+            ${{ env.REGISTRY }}/ccs-${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy to VPS
+    needs: images
+    # Runs after a successful image build, or directly when a tag is given.
+    # Set the repository variable DEPLOY_ENABLED=true once the VPS is ready.
+    if: >-
+      always() && vars.DEPLOY_ENABLED == 'true' &&
+      (needs.images.result == 'success' || (needs.images.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.tag != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_WEB_URL }}
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_sha || github.sha }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER || 'deploy' }}
+      VPS_PORT: ${{ secrets.VPS_SSH_PORT || '22' }}
+      APP_DIR: /opt/ccs
+      # Secrets are passed through the environment (never pasted into scripts).
+      SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+      PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+      ORIGIN_CERT: ${{ secrets.CF_ORIGIN_CERT }}
+      ORIGIN_KEY: ${{ secrets.CF_ORIGIN_KEY }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          [ -n "$VPS_HOST" ] && [ -n "$SSH_KEY" ] || { echo "::error::Add the VPS_HOST and VPS_SSH_KEY secrets (see docs/12-go-live-setup.md)"; exit 1; }
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$VPS_PORT" "$VPS_HOST" > ~/.ssh/known_hosts
+          fi
+          echo "SSH=ssh -i $HOME/.ssh/id_deploy -p $VPS_PORT $VPS_USER@$VPS_HOST" >> "$GITHUB_ENV"
+          echo "SCP=scp -i $HOME/.ssh/id_deploy -P $VPS_PORT" >> "$GITHUB_ENV"
+
+      - name: Copy stack definition
+        run: |
+          $SSH "mkdir -p $APP_DIR/infra/postgres $APP_DIR/certs"
+          $SCP docker-compose.yml infra/deploy/deploy.sh "$VPS_USER@$VPS_HOST:$APP_DIR/"
+          $SCP infra/postgres/init-databases.sh "$VPS_USER@$VPS_HOST:$APP_DIR/infra/postgres/"
+          $SSH "chmod +x $APP_DIR/deploy.sh"
+
+      - name: Write configuration and certificate (from GitHub secrets)
+        run: |
+          # Optional: when these secrets exist they are the single source of truth,
+          # otherwise the files already on the server are used.
+          if [ -n "$PRODUCTION_ENV" ]; then
+            printf '%s\n' "$PRODUCTION_ENV" | $SSH "umask 077 && cat > $APP_DIR/.env"
+            echo "wrote .env from PRODUCTION_ENV"
+          fi
+          if [ -n "$ORIGIN_CERT" ] && [ -n "$ORIGIN_KEY" ]; then
+            printf '%s\n' "$ORIGIN_CERT" | $SSH "umask 077 && cat > $APP_DIR/certs/origin.pem"
+            printf '%s\n' "$ORIGIN_KEY" | $SSH "umask 077 && cat > $APP_DIR/certs/origin.key"
+            echo "wrote Cloudflare origin certificate"
+          fi
+
+      - name: Deploy ${{ env.TAG }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | $SSH "docker login ghcr.io -u '${{ github.actor }}' --password-stdin >/dev/null"
+          $SSH "cd $APP_DIR && ./deploy.sh '$TAG'"
+
+      - name: Seed initial data (first deploy)
+        if: github.event_name == 'workflow_dispatch' && inputs.seed
+        run: |
+          $SSH "cd $APP_DIR && docker compose run --rm -T auth node dist/seed.js && docker compose run --rm -T account node dist/seed.js && docker compose run --rm -T hiring node dist/seed.js"
+
+      - name: Public health check
+        if: vars.PUBLIC_WEB_URL != ''
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS "${{ vars.PUBLIC_WEB_URL }}/healthz" && exit 0
+            sleep 10
+          done
+          echo "::warning::${{ vars.PUBLIC_WEB_URL }}/healthz is not reachable yet (check DNS / Cloudflare)"

@@ -118,7 +118,7 @@ function OptionsEditor({ options, onChange, readOnly }: { options: FieldOption[]
 }
 
 // ── Field ────────────────────────────────────────────────────────────────────
-export function FieldInspector({ field, types, candidates, allowRole, readOnly, onSaved, onClose }: { field: FormField; types: FieldTypeInfo[]; candidates: FormField[]; allowRole: boolean; readOnly: boolean; onSaved: () => void; onClose: () => void }) {
+export function FieldInspector({ field, types, candidates, allowRole, readOnly, onSaved, onClose, sections, sectionId, onMove }: { field: FormField; types: FieldTypeInfo[]; candidates: FormField[]; allowRole: boolean; readOnly: boolean; onSaved: () => void; onClose: () => void; sections?: { id: string; label: string }[]; sectionId?: string; onMove?: (sectionId: string) => void }) {
   const toBody = (f: FormField) => ({
     label: f.label, key: f.key, type: f.type, description: f.description || null, placeholder: f.placeholder || null, required: f.required,
     validation: f.validation ?? {}, options: f.options ?? [], media: f.media ?? {}, conditions: f.conditions?.rules?.length ? f.conditions : null,
@@ -154,6 +154,13 @@ export function FieldInspector({ field, types, candidates, allowRole, readOnly, 
             <F label="Field type"><select className="select" value={f.type} onChange={(e) => set('type', e.target.value)}>{types.map((x) => <option key={x.type} value={x.type}>{x.label}</option>)}</select></F>
             <F label="Width"><select className="select" value={f.width ?? 'full'} onChange={(e) => set('width', e.target.value as FormField['width'])}><option value="full">Full width</option><option value="half">Half</option><option value="third">One third</option></select></F>
           </div>
+          {sections && sections.length > 1 && onMove && (
+            <F label="Section" hint="Move this field to another section or step. It is placed at the end; drag it in the canvas to fine-tune the order.">
+              <select className="select" value={sectionId} onChange={(e) => e.target.value !== sectionId && onMove(e.target.value)}>
+                {sections.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+            </F>
+          )}
           <F label="Stored key" hint="Used in conditions and data exports. Changing it on a live form does not rename existing answers."><input className="input mono" value={f.key} onChange={(e) => set('key', e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} /></F>
           {!t?.display && (
             <label className="switch"><input type="checkbox" checked={f.required} onChange={(e) => set('required', e.target.checked)} /><span className="track" /><span>Required</span></label>

@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { audit, clientIp, isAdmin, notFound, parse, requireAuth, requireRole, withTx, type AuthContext, type Db, type EventBus, type ServiceClient } from '@ccs/shared';
 
 const STAFF = ['admin', 'super_admin', 'casting'] as const;
-const CATEGORY = z.enum(['casting_inquiry', 'info_request', 'production', 'audition', 'opportunity', 'support', 'general']);
+const CATEGORY = z.enum(['casting_inquiry', 'info_request', 'production', 'audition', 'support', 'general']);
 
 const threadDto = (t: any, forStaff: boolean) => ({
-  id: t.id, subject: t.subject, category: t.category, status: t.status, requirementId: t.requirement_id,
+  id: t.id, subject: t.subject, category: t.category, status: t.status,
   talentUserId: t.talent_user_id, unread: forStaff ? t.staff_unread : t.talent_unread,
   lastMessageAt: t.last_message_at, createdAt: t.created_at, lastMessage: t.last_body ? { body: t.last_body, senderName: t.last_sender } : null,
 });
@@ -44,8 +44,8 @@ export function registerMessageRoutes(app: FastifyInstance, db: Db, bus: EventBu
 
   app.post('/me/threads', async (req, reply) => {
     const auth = requireAuth(req);
-    const b = parse(z.object({ subject: z.string().trim().min(2).max(160), body: z.string().trim().min(1).max(8000), requirementId: z.string().uuid().optional() }), req.body);
-    const t = (await db.query(`INSERT INTO threads (talent_user_id, subject, category, requirement_id, created_by) VALUES ($1,$2,'support',$3,$1) RETURNING *`, [auth.userId, b.subject, b.requirementId ?? null])).rows[0];
+    const b = parse(z.object({ subject: z.string().trim().min(2).max(160), body: z.string().trim().min(1).max(8000)}), req.body);
+    const t = (await db.query(`INSERT INTO threads (talent_user_id, subject, category, created_by) VALUES ($1,$2,'support',$1) RETURNING *`, [auth.userId, b.subject])).rows[0];
     await post(t.id, auth, b.body);
     return reply.status(201).send({ thread: threadDto(t, false) });
   });
@@ -84,8 +84,8 @@ export function registerMessageRoutes(app: FastifyInstance, db: Db, bus: EventBu
 
   app.post('/admin/threads', async (req, reply) => {
     const staff = requireRole(req, STAFF);
-    const b = parse(z.object({ talentUserId: z.string().uuid(), subject: z.string().trim().min(2).max(160), category: CATEGORY.default('casting_inquiry'), body: z.string().trim().min(1).max(8000), requirementId: z.string().uuid().optional() }), req.body);
-    const t = (await db.query(`INSERT INTO threads (talent_user_id, subject, category, requirement_id, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING *`, [b.talentUserId, b.subject, b.category, b.requirementId ?? null, staff.userId])).rows[0];
+    const b = parse(z.object({ talentUserId: z.string().uuid(), subject: z.string().trim().min(2).max(160), category: CATEGORY.default('casting_inquiry'), body: z.string().trim().min(1).max(8000)}), req.body);
+    const t = (await db.query(`INSERT INTO threads (talent_user_id, subject, category, created_by) VALUES ($1,$2,$3,$4) RETURNING *`, [b.talentUserId, b.subject, b.category, staff.userId])).rows[0];
     await post(t.id, staff, b.body);
     await audit(db, { actorId: staff.userId, actorRole: staff.role, action: 'casting.message_sent', entityType: 'thread', entityId: t.id, subjectUserId: b.talentUserId, ip: clientIp(req), requestId: req.id });
     return reply.status(201).send({ thread: threadDto(t, true) });
@@ -111,8 +111,9 @@ export function registerMessageRoutes(app: FastifyInstance, db: Db, bus: EventBu
 
   app.post('/admin/threads/:id/close', async (req) => {
     const staff = requireRole(req, STAFF);
-    await db.query(`UPDATE threads SET status = 'closed' WHERE id = $1`, [(req.params as any).id]);
-    if (!isAdmin(staff.role) && staff.role !== 'casting') throw notFound();
+    const t = (await db.query(`UPDATE threads SET status = 'closed' WHERE id = $1 RETURNING id, talent_user_id`, [(req.params as any).id])).rows[0];
+    if (!t) throw notFound('Conversation');
+    await audit(db, { actorId: staff.userId, actorRole: staff.role, action: 'casting.thread_closed', entityType: 'thread', entityId: t.id, subjectUserId: t.talent_user_id, ip: clientIp(req), requestId: req.id });
     return { ok: true };
   });
 }

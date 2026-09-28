@@ -18,7 +18,8 @@ This folder is the single source of truth for the platform: what it is, how it's
 | [08-media.md](08-media.md) | Uploads, classification, processing (images/HLS video), access control |
 | [09-security-and-privacy.md](09-security-and-privacy.md) | Authentication, authorisation, audit log, PIPEDA, data classification |
 | [10-frontend.md](10-frontend.md) | Web app structure, routes, design system rules |
-| [11-deployment.md](11-deployment.md) | Production plan: Hostinger VPS + Docker, S3, backups, monitoring (not built yet) |
+| [11-deployment.md](11-deployment.md) | Deployment and CI/CD: Docker images, production compose, Nginx, backups, deploy with auto-rollback, operations |
+| [12-go-live-setup.md](12-go-live-setup.md) | **Step-by-step go-live:** Canadian VPS, Cloudflare, AWS (S3, backups, SES), Stripe keys and webhook, GitHub secrets, first deploy |
 
 ## How these docs are maintained
 

@@ -54,7 +54,6 @@ export default function Dashboard() {
   const threads = useThreads();
   const p = profile.data?.profile;
   const done = !!p && p.completion >= 100 && !!p.completedAt;
-  const opps = useQuery({ queryKey: ['opportunities'], enabled: done, queryFn: () => get<{ items: any[] }>('/hiring/opportunities') });
   const pays = useQuery({ queryKey: ['payments'], enabled: done, queryFn: () => get<{ items: any[] }>('/payments/me/payments') });
   const head = useAsset(p?.headshotAssetId);
   if (profile.isLoading || !p) return <PageLoading />;
@@ -68,7 +67,6 @@ export default function Dashboard() {
   const expiring = (regs.data?.registrations ?? []).filter((r) => r.status === 'expiring_soon' || r.status === 'expired');
   const name = p.displayName || `${p.firstName} ${p.lastName}`.trim();
   const headUrl = head.data?.asset.variants?.medium ?? head.data?.asset.url;
-  const eligible = (opps.data?.items ?? []).filter((o) => o.eligible);
 
   return (
     <>
@@ -81,7 +79,6 @@ export default function Dashboard() {
             <div className="facts">
               {p.city && <span><Icon name="pin" size={18} />{p.city}{p.province ? `, ${p.province}` : ''}</span>}
               <span><Icon name="layers" size={18} />{active.length} active role{active.length === 1 ? '' : 's'}</span>
-              {eligible.length > 0 && <span><Icon name="clapper" size={18} />{eligible.length} casting call{eligible.length === 1 ? '' : 's'} for you</span>}
             </div>
             <div className="row gap-12 wrap" style={{ marginTop: 22 }}>
               <Link to="/studio/profile" className="btn btn-outline btn-sm"><Icon name="edit" size={16} /> Edit profile</Link>
@@ -118,18 +115,14 @@ export default function Dashboard() {
             </section>
 
             <section>
-              <div className="block-head"><h2>Casting calls</h2><Link to="/studio/opportunities" className="link">All casting calls</Link></div>
-              <div className="opp-grid">
-                {(opps.data?.items ?? []).slice(0, 2).map((o) => (
-                  <Link to={`/studio/opportunities/${o.id}`} className="opp" key={o.id}>
-                    <div className="body">
-                      <span className="prod">{o.production}</span><span className="ttl">{o.title}</span>
-                      {o.eligible && <span className="status ok match">Matches your roles</span>}
-                      <div className="specs"><div><small>Location</small>{o.locationCity}</div><div><small>Submissions close</small>{date(o.deadline, 'medium')}</div></div>
-                    </div>
-                  </Link>
-                ))}
-                {opps.data && opps.data.items.length === 0 && <p className="muted">No open casting calls right now. We’ll notify you when one matches your roles.</p>}
+              <div className="block-head"><h2>How productions find you</h2><Link to="/studio/casting-profile" className="link">Preview my casting profile</Link></div>
+              <div className="how-found">
+                <p className="lede" style={{ color: 'var(--ink)' }}>
+                  {active.length
+                    ? <>Directors and producers browse the casting profiles of talent with an active registration. Yours is visible for <strong>{active.map((r) => r.role.name).join(', ')}</strong>.</>
+                    : <>Directors and producers browse the casting profiles of talent with an active registration. Register for a casting role to become visible.</>}
+                </p>
+                <p className="muted">If a production is interested, our casting team contacts you through Messages. You never need to apply — keep your profile, photographs and videos current.</p>
               </div>
             </section>
           </div>

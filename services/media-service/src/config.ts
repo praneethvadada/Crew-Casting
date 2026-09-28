@@ -21,5 +21,28 @@ export const config = loadConfig(
     FFMPEG_PATH: z.string().default('ffmpeg'),
     FFPROBE_PATH: z.string().default('ffprobe'),
     SIGNED_URL_TTL_SECONDS: z.coerce.number().default(600),
+    /** Staging only: `off` allows an S3-compatible test store. Always enforced in production. */
+    DATA_RESIDENCY_CHECK: z.enum(['on', 'off']).default('on'),
   }),
 );
+
+/** AWS regions physically located in Canada (Montréal, Calgary). */
+export const CANADIAN_REGIONS = ['ca-central-1', 'ca-west-1'];
+
+/**
+ * Data residency: outside development, media may only be stored in AWS S3 in
+ * a Canadian region, encrypted at rest. The service refuses to start otherwise
+ * (and storage.ts verifies the bucket's real location at startup).
+ */
+export const enforceCanada = config.APP_ENV === 'production' || (config.APP_ENV === 'staging' && config.DATA_RESIDENCY_CHECK === 'on');
+if (enforceCanada) {
+  const problems: string[] = [];
+  if (!CANADIAN_REGIONS.includes(config.S3_REGION)) problems.push(`S3_REGION must be a Canadian region (${CANADIAN_REGIONS.join(' or ')}), got "${config.S3_REGION}"`);
+  if (config.S3_ENDPOINT) problems.push('S3_ENDPOINT must be empty (AWS S3 only) so the storage location can be verified');
+  if (!config.S3_SSE) problems.push('S3_SSE must be set (AES256 or aws:kms) — media must be encrypted at rest');
+  if (problems.length) {
+    // eslint-disable-next-line no-console
+    console.error(`Media storage does not meet the Canadian data-residency policy:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+}

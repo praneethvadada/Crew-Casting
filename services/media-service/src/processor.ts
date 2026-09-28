@@ -85,6 +85,12 @@ export async function processAsset(db: Db, bus: EventBus, log: Logger, assetId: 
         await put(key, out, 'image/webp');
         variants[name] = key;
       }
+      // Privacy: replace the stored original with a copy that carries no EXIF/GPS
+      // metadata (sharp drops metadata unless asked to keep it). HEIC/HEIF, which
+      // sharp cannot re-encode, is stored as a metadata-free JPEG instead.
+      const fmt = meta.format === 'jpeg' || meta.format === 'png' || meta.format === 'webp' ? meta.format : 'jpeg';
+      const clean = await sharp(src, { failOn: 'error' }).rotate().toFormat(fmt, fmt === 'jpeg' ? { quality: 92 } : {}).toBuffer();
+      await put(a.s3_key, clean, fmt === 'jpeg' ? 'image/jpeg' : `image/${fmt}`);
     } else if (a.category === 'video') {
       if (await hasFfmpeg()) {
         const probe = JSON.parse(await run(config.FFPROBE_PATH, ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', src]));

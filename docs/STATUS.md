@@ -2,19 +2,20 @@
 
 **Last updated:** 2026-09-28
 
-**Overall:** local, feature-complete v1. Not yet deployed.
+**Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally; waiting on the VPS, cloud accounts and GitHub secrets to go live.
 
 ## Snapshot
 
 | Check | Result (2026-09-28) |
 |---|---|
-| End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 56 / 56 checks pass |
+| End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal) |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
-| Browser QA: public site, signup → verify → onboarding → Master Profile, main admin pages | ✅ desktop; landing also on mobile |
-| Browser QA: remaining studio pages (payment, activation, messages) and admin on mobile | ⏳ not yet |
-| Production deployment | ❌ not started |
-| Version control (git) | ❌ repo not initialised |
+| Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
+| Browser QA: payment, activation, messages and admin screens on mobile | ⏳ not yet |
+| Production deployment | 🟡 Dockerfile, compose, Nginx, backups, deploy script and CI/CD built; the production images passed 69/69 checks locally over HTTPS. Not live yet (needs the VPS and accounts). |
+| CI/CD | 🟡 GitHub Actions workflows written; they start running on the next push to GitHub |
+| Version control (git) | ✅ repository initialised ("First commit"); `.env` not tracked |
 
 ## What's built
 
@@ -26,7 +27,6 @@
   - Visual form builder with versions and conditional logic.
   - Casting roles with pricing and validity.
   - The registration lifecycle.
-  - Casting calls with matching and applications.
   - Messaging, settings and stats.
 - **Payment:**
   - Provider abstraction with mock and Stripe providers.
@@ -40,74 +40,83 @@ Across the backend there is a hash-chained audit log per service, events over Bu
 
 **Web:** React 19 + Vite.
 - **Public site:** landing, casting roles, role detail, legal pages, auth.
-- **Talent studio:** the enforced order is account → Master Profile → register as → requirements → role form + media → review → payment → active. Also included: casting profile, casting calls, messages, payments/receipts, notifications, settings, media library.
-- **Admin panel:** dashboard, users, casting roles, form builder, registrations and verification, payments and refunds, casting calls, talent search, messages, media review, privacy & legal, audit log, settings.
+- **Talent studio:** the enforced order is account → Master Profile → register as → requirements → role form + media → review → payment → active. Also included: casting profile, messages, payments/receipts, notifications, settings, media library.
+- **Admin panel:** dashboard, users, casting roles, form builder, **imagery & rights**, registrations and verification, payments and refunds, talent search, messages, media review, privacy & legal, audit log, settings.
+- **Image rights:** every website photograph comes from an admin image library that records owner, licence source and type, creator, restrictions, expiry and a licence document. Expired images and (in production) temporary placeholders are never served.
 
-The design system is light and editorial: warm ivory with the logo's gold. The official logo artwork is used unmodified.
+The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivory, Champagne Gold as a restrained accent, Muted Burgundy for emphasis and selected states. Type is DM Serif Display + Manrope. There is no dark theme anywhere, and photography is kept to a few meaningful images (the homepage has at most three). The official logo artwork is used unmodified.
 
 ## Pending work
 
 ### P0 — required before going live
 
-- [ ] **Production deployment files.** Write these:
-  - per-service `Dockerfile`s (multi-stage, Node 22 alpine; `ffmpeg` in the media image);
-  - production `docker-compose.yml`;
-  - Nginx reverse proxy (TLS via Cloudflare), with the web app built and served as static files;
-  - separate media API and media worker containers (`MEDIA_ROLE`).
-
-  See [11-deployment.md](11-deployment.md).
-- [ ] **VPS hardening:** firewall (only 80/443 public), SSH keys only, automatic security updates, non-root containers.
+- [x] **Production deployment files:** `Dockerfile`, `docker-compose.yml`, the Nginx template (TLS, CSP), and separate media API and worker containers. See [11-deployment.md](11-deployment.md).
+- [x] **CI/CD:**
+  - `ci.yml` runs typecheck, build and the full-stack smoke test on every push and pull request.
+  - `deploy.yml` builds images to GHCR and deploys over SSH, with automatic rollback.
+- [x] **Go-live tooling:** `gen-prod-env.mjs`, `infra/aws/setup-aws.sh` (Canadian S3, backups, least-privilege keys, SES), and a secrets-driven deploy workflow (`PRODUCTION_ENV`, `CF_ORIGIN_CERT`/`KEY`, a "Seed initial data" option, public health check). The guide is [12-go-live-setup.md](12-go-live-setup.md).
+- [ ] **Go-live setup:** get the VPS and run `infra/deploy/server-setup.sh`, then add the GitHub secrets and `DEPLOY_ENABLED=true`. Steps in [11-deployment.md](11-deployment.md#first-time-setup-once).
+- [ ] **VPS hardening:** scripted in `server-setup.sh` (ufw 22/80/443, key-only SSH, fail2ban, unattended upgrades; containers already non-root). Run it on the real server, and restrict 80/443 to Cloudflare IPs.
 - [ ] **Staging and production environments:** separate `.env` / secrets per environment, never committed; separate S3 buckets and databases.
-- [ ] **Backups:** nightly `pg_dump` of all 5 databases to storage off the VPS (e.g. S3 with a lifecycle policy), plus a tested restore procedure. Also snapshot Redis AOF.
-- [ ] **Monitoring and alerting:**
-  - uptime of `/health`;
+- [x] **Backups:** the `backup` container runs a nightly `pg_dump` of all 5 DBs to a separate S3 bucket, and `restore.sh` restores a set. Both were tested locally.
+- [ ] **Backups (on the real server):** create the backups bucket, its lifecycle rule and IAM user; test a restore after go-live, then monthly. Redis AOF snapshots are still to do.
+- [ ] **Monitoring and alerting:** container healthchecks, restart policies and log rotation are done. Still needed:
+  - an external uptime check on `/healthz`;
   - error rate, CPU, memory and disk;
   - queue depth;
   - failed payments and failed media jobs;
   - centralised logs.
+- [x] **Canadian data residency enforced in code:** outside development, media and backups can only be stored in AWS S3 in Canada (`ca-central-1`/`ca-west-1`, verified with AWS at startup and before each backup), and encryption at rest is required.
 - [ ] **Production S3:** private bucket in `ca-central-1`, SSE encryption (`S3_SSE`), CORS for the web origin, and an IAM user limited to that bucket.
+- [x] **Payment gateway decided: Stripe** (only gateway; Moneris stub removed; production refuses mock and test keys; webhook verification unit-tested in CI).
 - [ ] **Real payments:** Stripe keys and a registered webhook (`/api/v1/payments/webhooks/stripe`), then an end-to-end test in Stripe test mode. The mock provider refuses to start in production.
 - [ ] **Real email:** an SMTP provider, plus SPF, DKIM and DMARC records for the sending domain.
-- [ ] **Git:** initialise the repository and make the first commit (`.gitignore` already excludes `.env`).
+- [x] **Git:** repository initialised and first commit made; `.env` is not tracked.
 
 ### P1 — needed soon after, or in parallel
 
-- [ ] **Legal review:** Canadian privacy counsel reviews the Terms, Privacy Policy and Casting Visibility Consent. These are drafts: seeded as v2026.1 and published so signup works.
-- [ ] **Photography:** replace the Unsplash placeholders with commissioned photography. Role covers and casting-call images are already uploadable in admin; landing and page imagery lives in `apps/web/src/lib/photos.ts`.
-- [ ] **Emails:** restyle the transactional email template to the light brand. `services/account-service/src/mailer.ts` still uses the first, dark design.
+- [ ] **Legal review:** the Terms, Privacy Policy and Casting Visibility Consent were rewritten for a Canadian company (v2026.2: PIPEDA, Québec Law 25, CASL, provincial consumer protection, CAD/GST-HST, Stripe, Canadian data storage). Counsel must still review them and fill in the bracketed items: province of incorporation, registered address, Privacy Officer, refund policy, email provider, a French version for Québec, and whether provincial talent-agency rules restrict fees.
+- [ ] **Photography (required before launch):** every image is currently a temporary Unsplash placeholder, flagged in **Admin → Imagery & rights**. Replace each one with client-owned, commissioned or properly licensed photography, recording its rights and uploading the licence. Placeholders are automatically hidden when `APP_ENV=production`, so pages fall back to typographic layouts until real images are added.
+- [x] **Emails:** transactional email template restyled to the light Pearl palette.
 - [ ] **Malware scanning:** turn it on in production by adding a ClamAV container and setting `MALWARE_SCANNER=clamav`.
 - [ ] **Mobile QA:** the talent studio (dashboard, registration, payment, activation, messages) and the admin panel.
 - [ ] **Accessibility:** a WCAG 2.1 AA pass (keyboard, focus, contrast, form labels, screen reader).
 - [ ] **Security hardening:**
-  - a content-security policy for the web app;
+  - ~~a content-security policy for the web app~~ (done in the Nginx template);
   - secure cookies (already on when `APP_ENV` is staging or production);
   - a JWT key-rotation procedure.
-- [ ] **Automated tests:** unit tests for the form engine, pricing and the lifecycle transitions. Run the typecheck and smoke test in CI.
+- [ ] **Automated tests:** unit tests for the form engine, pricing and the lifecycle transitions. (Typecheck and the smoke test now run in CI.)
 - [ ] **Dev data cleanup:** remove the smoke-test leftovers from the local database (the "Horse Rider Registration …" forms and their draft versions, and archived test roles).
 
 ### P2 — later / nice to have
 
-- [ ] **Moneris:** the adapter is a stub. Build it only if the business chooses Moneris over Stripe.
 - [ ] **Privacy requests:**
   - automate deletion requests across all services (currently they are tracked and done manually);
   - extend the self-service data export beyond account-service data.
 - [ ] **SMS / push notifications.** A preference flag exists; there is no channel yet.
-- [ ] **Form builder:**
-  - drag-and-drop reordering (currently up/down buttons);
-  - a UI to move a field to another section (the backend supports it);
-  - a real rich-text editor (`rich_text` renders as a textarea).
+- [x] **Form builder:**
+  - drag-and-drop for fields, sections and steps (the up/down buttons remain for keyboard users);
+  - a "Section" control to move a field to another section or step;
+  - a real rich-text editor (bold, italic, lists, links) with safe storage.
+- [x] **Panel gaps closed:**
+  - an admin **Notifications** page: announcements to all talent, a role's active talent or selected people, with history;
+  - staff can **close conversations**;
+  - talent can **withdraw consents**, and withdrawing Casting Visibility hides them from casting;
+  - **CSV export** on Users, Registrations and Payments.
+- [ ] **Drag-and-drop on touch screens:** native HTML5 drag doesn't work on phones or tablets. The up/down buttons cover it there.
 - [ ] **Production portal:** a dedicated portal for productions. Casting professionals currently use a restricted part of the admin panel.
 - [ ] **Talent search:** a proper search index (Postgres full-text or OpenSearch) once talent counts reach tens of thousands. Filtering is currently done in memory after a batch profile fetch.
-- [ ] **Local video:** install `ffmpeg` for real HLS in development (without it, videos play progressively).
+- [ ] **Local video:** install `ffmpeg` for real HLS in development. The production images include it.
+- [ ] **Image size:** the service images share one production `node_modules` (~600 MB for media with ffmpeg). Trim it per service if disk or pull time becomes a problem.
 
 ## Open decisions (need the business's input)
 
 | Decision | Options / notes |
 |---|---|
-| Payment provider | Stripe (built) or Moneris (adapter stub) |
 | Header logo lockup | Currently the mark and wordmark side by side, cut from the official logo. Confirm, or supply an official horizontal version. |
 | Refund policy | Full or partial; the time window. Admin can already issue both. |
-| Data retention periods | For expired registrations, deleted accounts and media |
+| Hosting location (**blocking**) | Hostinger VPS has **no Canadian data centre** (USA, Europe, Asia and Brazil only). The server holds the database with all personal data, so a Hostinger VPS cannot meet the "stored in Canada" requirement. Options: a Canadian VPS (e.g. OVHcloud Beauharnois QC, DigitalOcean Toronto, Vultr Toronto), or AWS (Lightsail/EC2) in ca-central-1. The deployment setup works unchanged on any of them. |
+| Data retention details | The Privacy Policy defaults are 30 days after a deletion request, six years for tax records and 30-day backups. Confirm them. |
 | Manual verification | Which roles require it. Currently only Stunt Performer. |
 | Real prices and validity | Seeded as examples (CAD, 13% HST). All are editable in admin. |
 
@@ -120,4 +129,4 @@ The design system is light and editorial: warm ivory with the logo's gold. The o
 
 ## Recommended next step
 
-Start P0 with the Docker, Compose and Nginx production setup, since everything else in deployment depends on it.
+Push this work to GitHub so CI runs for the first time. Then provision the Hostinger VPS and cloud accounts (S3, Stripe, SMTP, Cloudflare) and follow the first-time setup in [11-deployment.md](11-deployment.md#first-time-setup-once). After that, every push to `main` deploys itself.

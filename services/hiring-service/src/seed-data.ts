@@ -31,12 +31,6 @@ export const SITE_PLACEHOLDERS: { key: string; title: string; url: string; alt: 
   { key: 'home.feature', title: 'Homepage — slate on set (placeholder)', url: IMG('photo-1515634928627-2a4e0dae3ddf'), alt: 'A clapperboard marks a take on a bright film set' },
   { key: 'home.closing', title: 'Homepage — soundstage (placeholder)', url: IMG('photo-1612544409025-e1f6a56c1152'), alt: 'A film crew working on a lit soundstage' },
 ];
-export const PHOTOS = {
-  soundstage: IMG('photo-1612544409025-e1f6a56c1152'),
-  nightShoot: IMG('photo-1681137063068-081072cf04b4'),
-  warehouseSet: IMG('photo-1632187981988-40f3cbaeef5e'),
-  stageSet: IMG('photo-1558970439-add78fc68990'),
-};
 
 const PROVINCES = ['Alberta', 'British Columbia', 'Manitoba', 'New Brunswick', 'Newfoundland and Labrador', 'Nova Scotia', 'Ontario', 'Prince Edward Island', 'Quebec', 'Saskatchewan', 'Northwest Territories', 'Nunavut', 'Yukon'];
 const IMAGE_RULES = { accept: ['jpg', 'jpeg', 'png', 'webp'], maxSizeMb: 15 };
@@ -386,16 +380,6 @@ export const ROLES: SeedRole[] = [
   },
 ];
 
-export const REQUIREMENTS = [
-  { title: 'Lead — Detective Anya Roy', production: 'Northern Light (Feature Film)', productionType: 'Feature film', role: 'principal-actor', city: 'Toronto', province: 'Ontario', ageMin: 28, ageMax: 40, genders: ['female'], skills: ['Accents & dialects'], compensation: 'ACTRA scale', shootDays: [60, 95], deadlineDays: 21, cover: PHOTOS.nightShoot,
-    description: 'A sharp, restless homicide detective returns to her hometown on the north shore of Lake Superior. We are looking for grounded, intelligent performers with strong screen presence.', shootDetails: '35 shoot days on location in Thunder Bay and Toronto studio.' },
-  { title: 'Featured Dancers — Monsoon Wedding Sequence', production: 'Saffron Skies (Series)', productionType: 'Television series', role: 'dancer', city: 'Vancouver', province: 'British Columbia', ageMin: 20, ageMax: 35, genders: [], skills: ['Bhangra', 'Bollywood'], compensation: '$450/day', shootDays: [30, 34], deadlineDays: 12, cover: PHOTOS.stageSet,
-    description: 'Eight featured dancers for a large-scale wedding number. Bollywood and Bhangra technique essential; contemporary a plus.', shootDetails: '3 rehearsal days, 2 shoot days. Choreographer-led.' },
-  { title: 'Fight Performers — Rooftop Sequence', production: 'Iron Harbour (Feature Film)', productionType: 'Feature film', role: 'fighter', city: 'Montréal', province: 'Quebec', ageMin: 22, ageMax: 45, genders: [], skills: ['Kickboxing', 'MMA'], compensation: 'Negotiable', shootDays: [45, 52], deadlineDays: 18, cover: PHOTOS.warehouseSet,
-    description: 'Trained fighters for a choreographed rooftop sequence. Screen-combat experience strongly preferred.', shootDetails: 'Night shoots. Stunt coordinator on set throughout.' },
-  { title: 'Background — 1970s Market Street', production: 'The Last Ferry (Limited Series)', productionType: 'Limited series', role: 'background-artist', city: 'Halifax', province: 'Nova Scotia', ageMin: 18, ageMax: 80, genders: [], skills: [], compensation: '$220/day + wardrobe allowance', shootDays: [20, 22], deadlineDays: 9, cover: PHOTOS.soundstage,
-    description: 'Period background for a bustling harbour market. Natural hair colours preferred; period haircuts provided.', shootDetails: '2 days, 12-hour calls.' },
-];
 
 export function toOptions(o?: string[] | { value: string; label: string }[]) {
   if (!o) return undefined;

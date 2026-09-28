@@ -29,14 +29,14 @@ const servedUrl = (b: string) => `CASE WHEN ${b}.status = 'active'
   THEN COALESCE('/api/v1/media/public/assets/' || ${b}.asset_id::text, ${b}.source_url) END`;
 
 /**
- * roles.cover_image_url and casting_requirements.cover_image_url hold the
- * resolved, servable URL of their library image (NULL when it may not be shown).
+ * roles.cover_image_url holds the
+ * resolved, servable URL of the role's library image (NULL when it may not be shown).
  * Re-run after any image or assignment change and on the lifecycle schedule so
  * licence expiry takes effect.
  */
 export async function syncImageUrls(db: Db | DbClient) {
   const hide = hidePlaceholders();
-  for (const table of ['roles', 'casting_requirements']) {
+  for (const table of ['roles']) {
     await db.query(
       `UPDATE ${table} t SET cover_image_url = x.url
        FROM (SELECT t2.id, ${servedUrl('b')} AS url FROM ${table} t2 LEFT JOIN brand_images b ON b.id = t2.cover_image_id) x
@@ -129,7 +129,6 @@ export function registerImageRoutes(app: FastifyInstance, db: Db, media: Service
     if (!ids.length) return map;
     const rows = (await db.query(
       `SELECT cover_image_id AS image_id, 'role' AS type, id::text, name FROM roles WHERE cover_image_id = ANY($1::uuid[]) AND status <> 'archived'
-       UNION ALL SELECT cover_image_id, 'casting_call', id::text, title FROM casting_requirements WHERE cover_image_id = ANY($1::uuid[]) AND status <> 'archived'
        UNION ALL SELECT image_id, 'site', key, key FROM site_image_slots WHERE image_id = ANY($1::uuid[])`,
       [ids],
     )).rows;

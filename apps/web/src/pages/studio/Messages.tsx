@@ -8,7 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { dateTime, relative } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
 
-const CATEGORY: Record<string, string> = { casting_inquiry: 'Casting inquiry', info_request: 'Information request', production: 'Production', audition: 'Audition', opportunity: 'Opportunity', support: 'Support', general: 'General' };
+const CATEGORY: Record<string, string> = { casting_inquiry: 'Casting inquiry', info_request: 'Information request', production: 'Production', audition: 'Audition', support: 'Support', general: 'General' };
 
 /** Shared inbox for talent (`/hiring/me/threads`) and staff (`/hiring/admin/threads`). */
 export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string; staff?: boolean }) {
@@ -21,6 +21,7 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [compose, setCompose] = useState(false);
+  const [closing, setClosing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [thread.data?.messages.length]);
   useEffect(() => { if (thread.data) qc.invalidateQueries({ queryKey: ['threads'] }); }, [thread.data?.thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -30,6 +31,11 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
     setSending(true);
     try { await post(`${apiBase}/${id}/messages`, { body }); setBody(''); thread.refetch(); threads.refetch(); } finally { setSending(false); }
   }
+  async function closeThread() {
+    setClosing(true);
+    try { await post(`${apiBase}/${id}/close`); thread.refetch(); threads.refetch(); } finally { setClosing(false); }
+  }
+  const closed = thread.data?.thread.status === 'closed';
 
   return (
     <>
@@ -40,7 +46,7 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
           {threads.data?.items.map((t) => (
             <Link to={`${base}/${t.id}`} key={t.id} className={t.id === id ? 'on' : ''}>
               <div className="row between gap-8"><span className="cat">{CATEGORY[t.category] ?? t.category}</span><span className="xsmall muted">{relative(t.lastMessageAt)}</span></div>
-              <div className="row gap-8">{t.unread > 0 && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--burgundy)', flex: 'none' }} />}<strong>{t.subject}</strong></div>
+              <div className="row gap-8">{t.unread > 0 && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--burgundy)', flex: 'none' }} />}<strong>{t.subject}</strong>{t.status === 'closed' && <span className="status neutral" style={{ fontSize: 14 }}>Closed</span>}</div>
               {staff && <span className="xsmall">{t.talentName}</span>}
               <span className="xsmall muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.lastMessage?.senderName}: {t.lastMessage?.body}</span>
             </Link>
@@ -53,7 +59,13 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
               <header>
                 <button className="btn btn-ghost btn-xs show-mobile" style={{ alignSelf: 'flex-start' }} onClick={() => nav(base)}><Icon name="arrowLeft" size={14} /> All messages</button>
                 <span className="cat" style={{ fontSize: 15, fontWeight: 700, color: 'var(--accent-text)' }}>{CATEGORY[thread.data.thread.category]}{staff ? ` · ${thread.data.thread.talentName}` : ''}</span>
-                <span className="title" style={{ fontSize: 28 }}>{thread.data.thread.subject}</span>
+                <div className="row between wrap gap-12">
+                  <span className="title" style={{ fontSize: 28 }}>{thread.data.thread.subject}</span>
+                  {closed
+                    ? <span className="status neutral">Closed</span>
+                    : staff && <button className="btn btn-outline btn-xs" onClick={closeThread} disabled={closing}>{closing ? <Spinner size={14} /> : <><Icon name="check" size={14} /> Close conversation</>}</button>}
+                </div>
+                {closed && <span className="small muted">{staff ? 'This conversation is closed. Sending a message reopens it.' : 'This conversation was closed by our team. Reply if you need anything else — it will reopen.'}</span>}
               </header>
               <div className="msgs">
                 {thread.data.messages.map((m) => {

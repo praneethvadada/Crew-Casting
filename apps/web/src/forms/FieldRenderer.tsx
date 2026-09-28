@@ -1,4 +1,5 @@
 import { getFieldType, type FormField } from '@ccs/shared/form-engine';
+import { RichTextEditor } from './RichTextEditor';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
@@ -85,7 +86,8 @@ function Control({ field, value, onChange, upload, disabled }: FieldProps) {
   const setNum = (s: string) => onChange(s === '' ? null : Number(s));
   switch (field.type) {
     case 'short_text': return <input className="input" {...common} value={str} placeholder={field.placeholder ?? ''} maxLength={field.validation?.maxLength} onChange={(e) => onChange(e.target.value)} />;
-    case 'long_text': case 'rich_text': {
+    case 'rich_text': return <RichTextEditor id={`f-${field.key}`} value={str} onChange={onChange} placeholder={field.placeholder ?? ''} maxLength={field.validation?.maxLength} disabled={disabled} />;
+    case 'long_text': {
       const max = field.validation?.maxLength;
       return (
         <div className="stack gap-4">

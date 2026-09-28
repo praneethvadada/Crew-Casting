@@ -10,7 +10,7 @@ import { useDocumentTitle } from '../../lib/hooks';
 
 /**
  * Development-only stand-in for the payment provider's hosted checkout
- * (Stripe Checkout / Moneris in production). The outcome is reported to the
+ * (Stripe Checkout in production). The outcome is reported to the
  * Payment Service, which verifies it server-side exactly as a webhook would.
  */
 export default function TestCheckout() {

@@ -79,9 +79,19 @@ await sleep(500);
 const prof = await call('GET', '/accounts/me/profile', null, token);
 ok(prof.status === 200 && prof.data.form?.steps?.length === 4, 'master profile + published master form', prof.data);
 const sharp = (await import('../../services/media-service/node_modules/sharp/lib/index.js').catch(() => import('sharp'))).default;
-const jpeg = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#7a5c2e' } }).jpeg().toBuffer();
+// The test photo carries EXIF metadata, which must not survive in storage.
+const jpeg = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#7a5c2e' } }).withExif({ IFD0: { Copyright: 'CCS-SMOKE-EXIF', Artist: 'Test Camera' } }).jpeg().toBuffer();
+ok(!!(await sharp(jpeg).metadata()).exif, 'test photo carries EXIF metadata before upload');
 const headshot = await upload(token, { name: 'headshot.jpg', type: 'image/jpeg', bytes: jpeg, fieldKey: 'headshot' });
 ok(headshot.status === 'ready' && headshot.variants?.thumb, 'image processed into responsive variants', headshot);
+{
+  const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
+  const s3 = new S3Client({ region: env.S3_REGION, endpoint: env.S3_ENDPOINT || undefined, forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+    credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }, requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
+  const obj = await s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: `public-approved-media/${signup.data.user.id}/${headshot.id}/original.jpg` }));
+  const stored = Buffer.from(await obj.Body.transformToByteArray());
+  ok(!(await sharp(stored).metadata()).exif, 'stored original photo has EXIF/GPS metadata removed');
+}
 const fake = await upload(token, { name: 'fake.jpg', type: 'image/jpeg', bytes: Buffer.from('%PDF-1.4 not really an image '.repeat(20)), fieldKey: 'headshot' });
 ok(fake.status === 'rejected', 'content sniffing rejects a mislabeled file');
 
@@ -155,12 +165,12 @@ ok(active.status === 'active' && active.expiresAt, `registration ACTIVE until ${
 const pays = await call('GET', '/payments/me/payments', null, token);
 ok(pays.data.items[0]?.status === 'succeeded' && pays.data.items[0].receiptNumber, `receipt ${pays.data.items[0]?.receiptNumber}`);
 
-// ── 6. Casting profile, opportunities, notifications ───────────────────────
+// ── 6. Casting profile, notifications ──────────────────────────────────────
 const cp = await call('GET', '/hiring/me/casting-profile', null, token);
 ok(cp.status === 200 && cp.data.roles.length === 1 && !cp.data.profile.phone && !cp.data.profile.data.phone, 'casting preview hides private contact data', cp.data.profile);
 ok(cp.data.media.some((m) => m.id === headshot.id && m.variants?.medium), 'casting preview includes signed headshot variants');
-const opps = await call('GET', '/hiring/opportunities', null, token);
-ok(opps.data.items.length >= 4, `opportunities listed (${opps.data.items.filter((o) => o.eligible).length} eligible)`);
+// Casting calls were removed: productions browse profiles, the studio makes contact.
+ok((await call('GET', '/hiring/opportunities', null, token)).status === 404 && (await call('GET', '/hiring/opportunities/featured')).status === 401, 'casting calls are not offered (removed)');
 await sleep(800);
 const notes = await call('GET', '/accounts/me/notifications', null, token);
 ok(notes.data.items.some((n) => n.type === 'registration'), `notifications (${notes.data.items.length})`);
@@ -176,6 +186,43 @@ const stats = await call('GET', '/hiring/admin/stats', null, at);
 ok(stats.status === 200 && stats.data.byRole.length >= 8, 'admin dashboard stats');
 const rev = await call('GET', '/payments/admin/payments/stats', null, at);
 ok(rev.data.totals.length >= 1, `revenue: ${rev.data.totals.map((t) => `${t.currency} ${(t.net / 100).toFixed(2)}`).join(', ')}`);
+
+// Admin announcements: role audience → broadcast → talent notification → history.
+const talentId = signup.data.user.id;
+const aud = await call('GET', `/hiring/admin/audiences/role/${actor.id}`, null, at);
+ok(aud.status === 200 && aud.data.userIds.includes(talentId), 'role audience includes the active talent');
+const bTitle = `Smoke announcement ${Date.now()}`;
+const bc = await call('POST', '/accounts/admin/notifications/broadcast', { userIds: [talentId], title: bTitle, body: 'Hello from casting', audienceLabel: 'Active Principal Actor registrations' }, at);
+ok(bc.status === 200 && bc.data.recipients === 1, 'announcement sent to selected talent');
+let got = false;
+for (let i = 0; i < 20 && !got; i++) { await sleep(250); got = (await call('GET', '/accounts/me/notifications', null, token)).data.items.some((n) => n.title === bTitle); }
+ok(got, 'talent received the announcement in-app');
+const hist = await call('GET', '/accounts/admin/audit?action=admin.broadcast_sent', null, at);
+ok(hist.data.items.every((x) => x.action === 'admin.broadcast_sent') && hist.data.items.some((x) => x.meta.title === bTitle), 'announcement history recorded');
+
+// Messaging: staff closes a conversation; a reply reopens it.
+const th = await call('POST', '/hiring/admin/threads', { talentUserId: talentId, subject: 'Self-tape request', body: 'Could you send a self-tape?' }, at);
+ok(th.status === 201, 'staff started a conversation');
+const cl = await call('POST', `/hiring/admin/threads/${th.data.thread.id}/close`, {}, at);
+const mine = await call('GET', `/hiring/me/threads/${th.data.thread.id}`, null, token);
+ok(cl.status === 200 && mine.data.thread.status === 'closed', 'conversation closed by staff');
+await call('POST', `/hiring/me/threads/${th.data.thread.id}/messages`, { body: 'Sent it today.' }, token);
+ok((await call('GET', `/hiring/me/threads/${th.data.thread.id}`, null, token)).data.thread.status === 'open', 'talent reply reopens the conversation');
+
+// Consent: withdrawing Casting Visibility hides the talent from casting; accepting again restores it.
+const cons = await call('GET', '/accounts/me/consents', null, token);
+const vis = cons.data.consents.find((c) => c.documentType === 'casting_visibility' && !c.withdrawnAt);
+const wd = await call('POST', `/accounts/me/consents/${vis.id}/withdraw`, {}, token);
+const hidden = (await call('GET', `/hiring/admin/talent?roleId=${actor.id}&pageSize=100`, null, at)).data.items.find((x) => x.userId === talentId);
+const pv = await call('GET', '/hiring/me/casting-profile', null, token);
+ok(wd.status === 200 && hidden?.castingVisible === false && pv.data.profile.castingVisible === false, 'withdrawn casting consent marks the talent hidden from casting');
+await call('POST', '/accounts/me/consents', { documentType: 'casting_visibility', documentVersion: vis.documentVersion }, token);
+const back = (await call('GET', `/hiring/admin/talent?roleId=${actor.id}&pageSize=100`, null, at)).data.items.find((x) => x.userId === talentId);
+ok(back?.castingVisible === true, 'accepting again makes the talent visible to casting');
+
+// Exports page through every row with the current filters.
+const p1 = await call('GET', '/auth/admin/users?role=talent&page=1&pageSize=100', null, at);
+ok(p1.status === 200 && typeof p1.data.total === 'number' && p1.data.items.length > 0, 'admin lists page for CSV export');
 
 // Form builder: new role "Horse Rider" end-to-end, no code change.
 const form = await call('POST', '/hiring/admin/forms', { name: `Horse Rider Registration ${Date.now()}` }, at);

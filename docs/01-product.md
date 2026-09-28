@@ -2,7 +2,7 @@
 
 **Canada Casting Studio Inc.** runs a casting and crew registration platform.
 
-Talent create one **Master Profile**, then register, and pay, separately for each **casting role** they want to be considered for: Actor, Dancer, Stunt Performer and so on. Each registration is valid for a period the admin sets. While at least one registration is active, the person's casting profile is visible to the casting team, and they can respond to casting calls.
+Talent create one **Master Profile**, then register, and pay, separately for each **casting role** they want to be considered for: Actor, Dancer, Stunt Performer and so on. Each registration is valid for a period the admin sets. While at least one registration is active, the person's casting profile is visible to directors and producers, and the studio contacts them if a production is interested.
 
 **Principle: everything is configurable by admins. Nothing is hard-coded.**
 - Roles, forms, fields, prices, taxes, discounts, validity periods, requirements, imagery and legal documents are all managed in the admin panel.
@@ -12,7 +12,7 @@ Talent create one **Master Profile**, then register, and pay, separately for eac
 | Role | Who | Access |
 |---|---|---|
 | `talent` | Performers and crew (self sign-up) | Public site + Talent Studio (`/studio`) |
-| `casting` | Casting professionals (created by admins) | Restricted admin area: talent search, casting calls, applications, messages |
+| `casting` | Directors, producers and casting professionals (created by admins) | Restricted admin area: talent search and talent profiles, messages |
 | `admin` | Studio staff | Full admin panel. Can create `casting` staff. |
 | `super_admin` | Owners | Everything, including changing user roles and creating admins |
 
@@ -31,10 +31,10 @@ The order is fixed by the business and enforced in both backend and UI:
 8. Payment                   (price quote incl. tax; hosted checkout; email must be verified)
 9. Payment success
 10. Role active              (or "under verification" for roles that require manual review)
-11. Casting opportunities, messages, casting profile
+11. Visible to directors and producers; the studio contacts talent through Messages if a production is interested
 ```
 
-- **Profile gate:** until the Master Profile is complete, "My Casting Roles" and "Casting Calls" are locked in the studio navigation. `POST /hiring/me/registrations` returns `422 { reason: 'profile_incomplete' }`.
+- **Profile gate:** until the Master Profile is complete, "My Casting Roles" is locked in the studio navigation. `POST /hiring/me/registrations` returns `422 { reason: 'profile_incomplete' }`.
 - **Email verification** is required before checkout (enforced at the gateway).
 
 ## Casting roles (seeded examples, all editable)
@@ -70,11 +70,10 @@ The seeded **Master Profile** form has four steps:
 - **Casting visibility:**
   - Casting professionals see only `public` fields and approved public media of talent with an active registration.
   - Contact details, `private` fields and `restricted` documents (such as ID) are never shown to them.
-- **Casting calls:**
-  - Admins or casting staff publish requirements: role, location, age range, genders, skills, shoot dates, compensation, deadline.
-  - Opening one notifies every talent with an active registration for that role.
-  - Talent with an active registration for the role can submit, and staff shortlist or decline.
-- **Messages:** staff can start threads with talent, and talent can reply or open support threads. New messages notify by email and in-app.
+- **No casting calls (by design):** Canada Casting Studio does not publish production requirements or take applications. Directors and producers browse the profiles of talent with an active registration. If a production is interested, the studio contacts the talent through Messages.
+- **Messages:** staff can start threads with talent, and talent can reply or open support threads. New messages notify by email and in-app. Staff can close a conversation, and a reply reopens it.
+- **Announcements:** admins can notify all talent, the talent active in a role, or selected people, in-app and optionally by email.
+- **Consent:** withdrawing the Casting Visibility Consent hides a person from casting professionals until they accept it again.
 
 ## Out of scope for v1
 

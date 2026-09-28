@@ -121,7 +121,7 @@ export default function Imagery() {
         {editing && (
           <>
             {editing !== 'new' && editing.usage.length > 0 && (
-              <div className="callout info"><Icon name="info" /><span>Used on: {editing.usage.map((u, k) => <span key={u.id}>{k > 0 && ', '}{u.type === 'role' ? <Link className="link" to={`/admin/roles/${u.id}`}>{u.name}</Link> : u.type === 'casting_call' ? <Link className="link" to={`/admin/opportunities/${u.id}`}>{u.name}</Link> : u.name}</span>)}. Changes apply everywhere it is used.</span></div>
+              <div className="callout info"><Icon name="info" /><span>Used on: {editing.usage.map((u, k) => <span key={u.id}>{k > 0 && ', '}{u.type === 'role' ? <Link className="link" to={`/admin/roles/${u.id}`}>{u.name}</Link> : u.name}</span>)}. Changes apply everywhere it is used.</span></div>
             )}
             <ImageEditor key={editing === 'new' ? 'new' : editing.id} image={editing === 'new' ? null : editing} onSaved={(img) => setEditing(img)} />
           </>

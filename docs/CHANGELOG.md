@@ -4,6 +4,214 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-09-28: Go-live tooling and easier CI/CD
+
+**Why:** the owner asked what external keys are needed (S3, Stripe and others), for help setting them up, and for easy CI/CD deployment.
+
+**Added:**
+- `docs/12-go-live-setup.md`: a step-by-step guide covering:
+  - a Canadian VPS and its deploy key;
+  - Cloudflare DNS, SSL Full (strict) and the origin certificate;
+  - AWS S3, backups and SES in Montréal;
+  - a Stripe restricted key (minimum permissions) and webhook, test before live;
+  - the GitHub secrets and variables, the first deploy, and a checklist.
+- `infra/scripts/gen-prod-env.mjs`: creates `.env.production` with fresh production secrets, the domain, and SES SMTP in Montréal.
+- `infra/aws/setup-aws.sh`: one command creates, in `ca-central-1`:
+  - a media bucket: private, SSE-S3, TLS-only, versioned, CORS for the domain, non-current versions purged after 30 days;
+  - a backup bucket: 30-day retention;
+  - least-privilege IAM users (the backup key cannot delete);
+  - access keys written into `.env.production`;
+  - optionally, an SES identity with the DKIM/SPF/DMARC records to add.
+- `deploy.yml` changes:
+  - `.env` and the Cloudflare origin certificate are written from the GitHub secrets `PRODUCTION_ENV`, `CF_ORIGIN_CERT` and `CF_ORIGIN_KEY`, so settings are managed in one place;
+  - secrets are passed through the environment, not interpolated into scripts;
+  - clear errors when the VPS secrets are missing;
+  - a **Seed initial data** option for the first deploy, and a public `/healthz` check.
+- Payment config: production also rejects Stripe restricted test keys (`rk_test_…`).
+
+**Verified:**
+- `gen-prod-env` output: permissions 600, git-ignored, correct values.
+- The env-file merge used by `setup-aws.sh` updates and appends keys without touching other lines (including base64 values).
+- Shell syntax and workflow YAML are valid.
+- The AWS script itself was not run (it needs the owner's AWS account).
+
+## 2026-09-28: Stripe only, Canadian legal documents, Canadian data residency
+
+**Why:** the owner confirmed three things: Stripe as the payment gateway; terms written for a Canadian company only; and strict data handling, with media stored only on Canadian servers.
+
+**Payments:**
+- The Moneris stub and its settings were removed.
+- Production refuses the mock provider and Stripe test keys.
+- Stripe Checkout now uses `locale: auto` (English/French) and expires sessions after 30 minutes.
+- New unit test `services/payment-service/test/stripe-webhooks.test.ts` (8 checks) signs events with the Stripe library: genuine events are accepted; tampered, foreign-signed and unsigned events are rejected; the four handled event types are recognised. CI runs `npm test`.
+
+**Legal:** the Terms, Privacy Policy and Casting Visibility Consent were rewritten as v2026.2 for a Canadian company, in `services/account-service/src/legal-documents.ts`. They cover:
+- PIPEDA, Québec Law 25, CASL and provincial consumer protection;
+- CAD with GST/HST, Stripe, and no auto-renewal;
+- storage in Canada, with cross-border disclosure for Stripe, email and Cloudflare;
+- retention, the Privacy Commissioner, and an 18+ age limit.
+
+The seed publishes them and retires older versions. Bracketed items need business or counsel input.
+
+**Data residency and minimisation:**
+- **Media:** in staging and production the media service accepts only AWS S3 in `ca-central-1`/`ca-west-1`, with no custom endpoint and SSE required. It verifies the bucket's real region at startup.
+- **Backups:** `backup.sh` verifies the backup bucket is in Canada before every upload.
+- **Photographs:** stored originals are re-written without EXIF/GPS.
+- **Retention:** a new hourly job deletes abandoned (24 h), rejected (24 h) and failed (7 days) uploads.
+
+**Found:** Hostinger VPS has no Canadian data centre, which conflicts with Canadian storage of the database. This is recorded as a blocking hosting decision.
+
+**Verified:**
+- Typecheck is clean.
+- Payment unit tests pass 8/8.
+- The residency guard refuses a US region, a custom endpoint and missing SSE, and accepts `ca-central-1` and `ca-west-1`.
+- The new legal versions are served as current.
+- The smoke test passes **77/77**. The new checks confirm the test photo carries EXIF before upload and the stored original has none.
+
+## 2026-09-28: Casting calls removed
+
+**Why:** the owner clarified the business model. The studio doesn't hire for posted roles or publish requirements. Directors and producers view talent profiles, and the studio contacts talent if a production is interested.
+
+**Removed:**
+- **Public site:** the "Productions casting now" section, the "Casting Calls" header link and the "productions casting now" count. The footer's "Post a casting call" became "Find talent for a production".
+- **Talent studio:** the Casting Calls navigation and pages, applying and withdrawing, and the casting-call block and count on the dashboard. The dashboard now explains *how productions find you*, with a link to the casting-profile preview.
+- **Admin:** the Casting calls navigation, editor, applications and matching. The dashboard KPI became "Conversations awaiting reply". Messaging no longer links to casting calls.
+- **Backend:**
+  - `/hiring/opportunities*`, `/hiring/admin/requirements*` and `/hiring/admin/applications/*`;
+  - the casting-call fields in hiring stats, and casting calls in image-URL sync and library usage;
+  - the `CastingRequirementCreated` event and the casting-call seed data;
+  - the public `opportunities/featured` route and casting access to requirements and applications at the gateway.
+- **Migration** `003_remove_casting_calls.sql` drops `applications`, `casting_requirements` and `threads.requirement_id`.
+
+**Changed:**
+- The talent email preference "New casting calls" is now **"Announcements"**, and admin announcements sent by email respect it.
+- The homepage copy now says that directors and producers browse profiles and the casting team makes contact.
+
+**Kept:** talent search and talent profiles for directors and producers (`casting` accounts), Messages, and each casting role's own registration requirements.
+
+**Verified:** typecheck is clean. The seed runs on the migrated database. The smoke test passes 75/75, with a new check that the casting-call endpoints are gone (404 for talent, 401 for the old public teaser). The homepage text contains no casting calls.
+
+## 2026-09-28: Panel gaps closed (announcements, thread close, consent withdrawal, CSV export, builder drag-and-drop, rich text)
+
+**Why:** an audit of both panels found six features that were supported by the backend or implied by the brief but had no UI. The owner asked for them to be fixed one after another.
+
+1. **Admin announcements:** new page `/admin/notifications`.
+   - Audiences: all talent, talent active in a casting role (new `GET /hiring/admin/audiences/role/:roleId`), or selected people via user search.
+   - Optional email, a preview, a confirmation step, and history from `GET /accounts/admin/audit?action=admin.broadcast_sent`.
+   - The broadcast now records `audienceLabel`, body, link and email in its audit entry.
+2. **Close conversation:** staff get a "Close conversation" button in the inbox. Closed status is shown in the list and header, and a reply reopens the thread. Closing is audited (`casting.thread_closed`) and returns 404 for unknown threads.
+3. **Consent withdrawal:** talent can withdraw consents in Settings, after an explanatory confirmation.
+   - `/internal/profiles/batch` now returns `castingVisible` (false when there is no active Casting Visibility Consent).
+   - Casting professionals no longer see such talent in search, matches or profiles.
+   - Admins see a "Hidden from casting" marker, and the talent's casting preview shows a banner.
+4. **CSV export:** "Export CSV" on Users, Registrations and Payments (`lib/csv.ts`, `ExportButton`).
+   - All pages matching the current filters are exported.
+   - Output is RFC 4180 quoted with a UTF-8 BOM for Excel.
+   - Values that start with `= + - @` are neutralised so they can't run as formulas.
+5. **Form builder:**
+   - native drag-and-drop for fields (within or across sections, or onto a step), sections and steps, with a gold drop indicator;
+   - a "Section" select in the field inspector moves a field between sections or steps;
+   - step captions raised to 14px.
+6. **Rich text:** a new WYSIWYG `RichTextEditor` (bold, italic, bulleted and numbered lists, links; pasting strips HTML).
+   - Values are stored as a safe markdown subset, never HTML. `@ccs/shared/form-engine/rich-text.ts` provides `richTextToHtml` (escape-first), `richTextToPlain` and `escapeRichText`.
+   - Length rules count the visible text.
+   - Formatted text is rendered in the form review, the admin profile view and the casting portfolio.
+
+**Verified:**
+- Typecheck is clean.
+- The smoke test has **75/75** passing. The 10 new checks cover:
+  - the role audience;
+  - a broadcast arriving in-app, and its history;
+  - a thread closing and then reopening on reply;
+  - consent withdrawal hiding the talent from casting, and re-accepting restoring them;
+  - paging for the export.
+- In the browser:
+  - Notifications page, including the role audience count;
+  - thread close;
+  - drag reordering and moving a field between sections (drag events dispatched in the page; automated mouse input can't start a native drag);
+  - the rich-text editor: a typed `<script>` stays text, `javascript:` links are dropped, and formatting survives the save/restore cycle;
+  - CSV generation (run in the page; no file downloaded).
+
+## 2026-09-28: Deployment setup and CI/CD
+
+**Why:** the owner asked for the deployment setup, easy updates, and CI/CD.
+
+**What was added:**
+- `Dockerfile`: a single multi-stage build (Node 22 Alpine) for every service; `media-service` gets ffmpeg; images run as the non-root `node` user. A `web` target builds Nginx with the web app.
+- `infra/nginx/templates/default.conf.template`:
+  - HTTPS with a Cloudflare origin certificate, HTTP→HTTPS redirect;
+  - `/api` proxy, SPA fallback, cached assets, `/healthz`;
+  - HSTS, the CSP and other security headers; the real client IP from Cloudflare.
+- `docker-compose.yml` (production/staging):
+  - only Nginx exposes ports;
+  - each service gets only its own secrets;
+  - healthchecks, restart policies, log rotation, dropped capabilities;
+  - separate `media-worker`, a nightly `backup` job, and an optional `clamav` profile.
+- `.env.production.example`.
+- `infra/backup/` (`backup.sh`, `restore.sh`): nightly `pg_dump` of the 5 databases to a separate S3 bucket (SSE on by default), and restore of a set or a single DB.
+- `infra/deploy/deploy.sh`: pull, restart, wait for `/healthz`, automatic rollback; `rollback` argument.
+- `infra/deploy/server-setup.sh`: one-time Ubuntu hardening and Docker install.
+- `.github/workflows/ci.yml`: typecheck, build, the full stack and the end-to-end smoke test on every push and pull request; image build check on pull requests.
+- `.github/workflows/deploy.yml`: after CI passes on `main`, build and push 8 images to GHCR (tagged with the git SHA and `latest`), then deploy over SSH. Manual redeploy and rollback by tag. Disabled until `DEPLOY_ENABLED=true`.
+- `.gitignore`: `certs/` and the deploy tag files; `.env.production.example` is tracked. `.dockerignore` excludes docs, `.github` and certs.
+- `docs/11-deployment.md` rewritten from a plan into the actual runbook.
+
+**Fixed during testing:** `S3_SSE` and the backup SSE can now be turned off by leaving them empty (needed for S3-compatible stores). The default is still AES256.
+
+**Verified locally:**
+- All 8 images built. Native modules (sharp, argon2) and ffmpeg work inside them.
+- The full production stack ran with `APP_ENV=staging` behind Nginx over HTTPS.
+- The seeds ran in the containers, and the **smoke test passed 69/69** (real HLS transcoding included). The CSP and HSTS headers were present.
+- A backup uploaded all 5 dumps, and a restore of `ccs_payment` worked.
+- The shell scripts and workflow YAML were syntax-checked.
+
+**Not verified:** the workflows haven't run on GitHub yet, because this work hasn't been pushed. There is no real VPS yet.
+
+## 2026-09-28: "Pearl Cinema" redesign and image-rights system (third design brief)
+
+**Why:** the owner supplied a third design brief. It asks for a bright luxury editorial look with no dark theme, a new palette and fonts, far fewer photographs, and documented commercial rights for every image.
+
+**Design:**
+- New tokens:
+  - Pearl White `#FCFBF7`, Warm Ivory `#F6F0E5`;
+  - Champagne Gold `#C89B3C`, Soft Gold `#D6B66A`;
+  - Muted Burgundy `#7A3540`, Warm Taupe `#81796D`.
+- Fonts are now DM Serif Display + Manrope; Cormorant Garamond and Cinzel are removed.
+- Corners, shadows and gradients reduced. Selected states use burgundy.
+- Dark surfaces removed: the footer, film strip, lightbox, toasts and the dark photo heroes are all light now.
+- Homepage rebuilt with at most three photographs: hero, production photograph and an optional closing image.
+  - Roles appear as a typographic index; casting calls as a call sheet; "how it works" as a light film strip.
+  - The intro title sequence is gone.
+- Sign-in and sign-up now use a typographic brand panel instead of photographs.
+- Casting-category lists, the "Register as" page, role rows, dashboard casting calls and the casting-calls list no longer show images.
+- Role, requirements and casting-call pages have light headers with at most one image.
+- The dashboard onboarding shows a typographic progress panel instead of a stock portrait.
+- Transactional emails restyled to the light palette.
+
+**Image rights:**
+- New hiring tables `brand_images` (rights record per image) and `site_image_slots`.
+- New columns `roles.cover_image_id` and `casting_requirements.cover_image_id`. Migration `002_brand_images.sql` moves existing covers into the library as placeholders.
+- `cover_image_url` is now the *resolved servable URL*. `syncImageUrls()` maintains it; it runs at startup, after edits and every 15 minutes, so expired licences stop showing.
+- Rules:
+  - real images must be uploaded (no external links);
+  - they need an origin, copyright owner and licence type;
+  - placeholders are hidden in production;
+  - in-use images cannot be archived.
+- New endpoints: `/hiring/admin/images*`, `/hiring/admin/site-images*`, and public `/hiring/site/images`. Media accepts a new admin-only upload context, `site`.
+- New admin page **Imagery & rights** (`/admin/imagery`). Role and casting-call editors now choose covers from the library.
+- The web app has no hard-coded image URLs any more (`lib/photos.ts` exposes only helpers and `useSiteImages`).
+
+**Verified:**
+- Typecheck is clean.
+- The smoke test now has 65 checks, all passing. The new checks cover:
+  - public slots;
+  - refusal without rights;
+  - adding a licensed image;
+  - serving a role cover from the library;
+  - in-use archive blocked;
+  - expired licence not served.
+- Browser review: homepage (desktop and mobile), sign-in, studio dashboard, casting calls, Imagery & rights page, email.
+
 ## 2026-09-28: Project documentation
 
 - Added `docs/`, a full documentation set: status, changelog, decisions, product, architecture, local development, API reference, data model, form engine, registrations and payments, media, security and privacy, frontend, deployment plan.

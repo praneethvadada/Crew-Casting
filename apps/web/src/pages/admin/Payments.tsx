@@ -6,7 +6,7 @@ import { ErrorNote, Status, useToast } from '../../components/ui';
 import { get, post } from '../../lib/api';
 import { date, dateTime, money, moneyExact } from '../../lib/format';
 import { useDebounced } from '../../lib/hooks';
-import { AdminPage, Drawer, Kpi, Pager } from './kit';
+import { AdminPage, Drawer, Kpi, Pager, ExportButton } from './kit';
 
 export default function Payments() {
   const [params, setParams] = useSearchParams();
@@ -22,7 +22,14 @@ export default function Payments() {
   const by = (s: string) => (stats.data?.byStatus ?? []).find((x: any) => x.status === s);
   const cad = (stats.data?.totals ?? []).find((t: any) => t.currency === 'CAD');
   return (
-    <AdminPage title="Payments" intro="Every registration and renewal payment, verified with the payment provider on the server.">
+    <AdminPage title="Payments" intro="Every registration and renewal payment, verified with the payment provider on the server."
+      actions={<ExportButton name="payments" path={`/payments/admin/payments?status=${status}&q=${encodeURIComponent(dq)}`} columns={[
+        ['Payment ID', (p: any) => p.id], ['Receipt', (p: any) => p.receiptNumber], ['Created', (p: any) => p.createdAt], ['Succeeded', (p: any) => p.succeededAt],
+        ['Customer email', (p: any) => p.customerEmail], ['Description', (p: any) => p.description], ['Role', (p: any) => roleName.get(p.roleId) ?? ''], ['Purpose', (p: any) => p.purpose],
+        ['Status', (p: any) => p.status], ['Currency', (p: any) => p.currency],
+        ['Subtotal', (p: any) => (p.subtotalCents / 100).toFixed(2)], ['Discount', (p: any) => (p.discountCents / 100).toFixed(2)], ['Tax', (p: any) => (p.taxCents / 100).toFixed(2)],
+        ['Total', (p: any) => (p.totalCents / 100).toFixed(2)], ['Refunded', (p: any) => (p.refundedCents / 100).toFixed(2)], ['Provider', (p: any) => p.provider], ['Provider reference', (p: any) => p.providerPaymentId ?? p.providerRef],
+      ]} />}>
       <div className="kpis" style={{ marginBottom: 24 }}>
         <Kpi label="Net revenue" value={money(cad?.net ?? 0, 'CAD')} sub={`Tax collected ${money(cad?.tax ?? 0, 'CAD')}`} />
         <Kpi label="Successful" value={by('succeeded')?.n ?? 0} sub={money(by('succeeded')?.amount ?? 0, 'CAD')} />

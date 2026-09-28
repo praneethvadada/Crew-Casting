@@ -25,7 +25,7 @@ const app = createService({ name: 'hiring-service', logger: log, internalApiKey:
 registerFormRoutes(app, db);
 registerRoleRoutes(app, db, bus);
 registerRegistrationRoutes(app, db, bus, clients);
-registerCastingRoutes(app, db, bus, clients);
+registerCastingRoutes(app, db, clients);
 registerMessageRoutes(app, db, bus, clients.account);
 registerAdminRoutes(app, db);
 registerImageRoutes(app, db, clients.media);

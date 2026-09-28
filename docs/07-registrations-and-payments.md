@@ -132,8 +132,7 @@ Admins refund from `/admin/payments` (drawer) → `POST /payments/admin/payments
 | Provider | Status | Notes |
 |---|---|---|
 | `mock` | ✅ development | The checkout URL is the app's own `/checkout/test?session=…` page, with **Approve test payment** and **Simulate a declined card** buttons that simulate the provider and its webhook. **The payment service refuses to start with `mock` when `APP_ENV=production`.** |
-| `stripe` | ✅ built, not yet run with real keys | Stripe Checkout (hosted, PCI SAQ-A). Webhook events handled: `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed`, `expired`. Refunds are made against the PaymentIntent. |
-| `moneris` | ⛔ stub | Same interface (`PaymentProvider`). To build: preload → hosted checkout → receipt verification. |
+| `stripe` | ✅ **the payment gateway** (built; webhook verification unit-tested; not yet run with real keys) | Stripe Checkout (hosted, PCI SAQ-A). Webhook events handled: `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed`, `expired`. Refunds are made against the PaymentIntent. |
 
 To switch to Stripe, set:
 - `PAYMENT_PROVIDER=stripe`
@@ -141,3 +140,8 @@ To switch to Stripe, set:
 - `STRIPE_WEBHOOK_SECRET`
 
 Then register the webhook endpoint `https://<api-domain>/api/v1/payments/webhooks/stripe` in the Stripe dashboard for the four event types above.
+
+**Stripe is the only payment gateway** (decision D-24).
+- **Production safeguards:** production refuses `PAYMENT_PROVIDER=mock` and refuses a Stripe test key (`sk_test_…`).
+- **Checkout behaviour:** the checkout shows in English or French automatically (`locale: auto`), and sessions expire after 30 minutes, which releases the registration through the `checkout.session.expired` webhook.
+- **Test:** `npm test -w @ccs/payment-service` signs webhook events with the Stripe library and checks that tampered, unsigned and foreign-signed events are rejected. It runs in CI.

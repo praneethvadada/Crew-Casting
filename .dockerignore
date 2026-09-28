@@ -4,4 +4,9 @@
 .env.*
 !.env.example
 .git
+.github
+.claude
+docs
+certs
 backups
+*.log

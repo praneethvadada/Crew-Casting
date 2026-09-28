@@ -58,17 +58,8 @@
 .list-card .unread { width: 10px; height: 10px; border-radius: 50%; background: var(--burgundy); margin-top: 8px; flex: none; }
 .list-card strong { font-weight: 700; }
 
-/* ── Opportunities ─────────────────────────────────────────────────────── */
-/* Casting calls as a call sheet: ruled rows, no images. */
-.opp-grid { display: flex; flex-direction: column; border-top: 2px solid var(--ink); }
-.opp { display: block; border-bottom: 1px solid var(--line-strong); transition: background .25s, padding .3s var(--ease); }
-.opp:hover { background: var(--white); padding-left: 14px; }
-.opp .body { padding: 24px 8px 24px 0; display: flex; flex-direction: column; gap: 8px; }
-.opp .prod { font-size: 15.5px; font-weight: 700; color: var(--accent-text); }
-.opp .ttl { font-family: var(--font-display); font-size: 29px; font-weight: 400; line-height: 1.12; }
-.opp .match { align-self: flex-start; }
-.opp .specs { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 6px; font-size: 16px; }
-.opp .specs small { display: block; font-size: 14px; color: var(--ink-3); font-weight: 600; }
+/* How productions find talent (dashboard) */
+.how-found { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; border-top: 2px solid var(--ink); max-width: 68ch; }
 
 /* ── Casting profile (portfolio) ───────────────────────────────────────── */
 .portfolio-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: 78vh; background: var(--cream); }

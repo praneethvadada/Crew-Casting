@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { Modal, useToast } from '../../components/ui';
 import { post } from '../../lib/api';
 
-export function NewThreadModal({ open, onClose, talentUserId, talentName, requirementId, subject: initialSubject }: { open: boolean; onClose: () => void; talentUserId: string; talentName: string; requirementId?: string; subject?: string }) {
+export function NewThreadModal({ open, onClose, talentUserId, talentName, subject: initialSubject }: { open: boolean; onClose: () => void; talentUserId: string; talentName: string; subject?: string }) {
   const nav = useNavigate();
   const toast = useToast();
   const [subject, setSubject] = useState(initialSubject ?? '');
@@ -13,7 +13,7 @@ export function NewThreadModal({ open, onClose, talentUserId, talentName, requir
     <Modal open={open} onClose={onClose} eyebrow={`To ${talentName}`} title="New message" footer={<>
       <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
       <button className="btn btn-gold" disabled={subject.trim().length < 2 || !body.trim()} onClick={async () => {
-        try { const r = await post<{ thread: { id: string } }>('/hiring/admin/threads', { talentUserId, subject, category, body, requirementId }); toast('Message sent. The user is notified by email.'); onClose(); nav(`/admin/messages/${r.thread.id}`); }
+        try { const r = await post<{ thread: { id: string } }>('/hiring/admin/threads', { talentUserId, subject, category, body }); toast('Message sent. The user is notified by email.'); onClose(); nav(`/admin/messages/${r.thread.id}`); }
         catch (e) { toast((e as Error).message, 'error'); }
       }}>Send message</button>
     </>}>

@@ -19,7 +19,7 @@ flowchart LR
   M --- DM[(ccs_media)]
   A & AC & H & P & M --- R[(Redis<br/>events · jobs · cache · OTP)]
   M --> S3
-  P <-->|checkout, webhooks| ST[Stripe / Moneris]
+  P <-->|checkout, webhooks| ST[Stripe]
   AC -->|SMTP| MAIL[Email provider]
 ```
 
@@ -42,7 +42,7 @@ services/
   api-gateway/             routing + policy (src/policy.ts)
   auth-service/            users, sessions, OTP, password reset, staff
   account-service/         master profile, legal docs, consents, notifications, email, privacy
-  hiring-service/          forms, roles, registrations, casting calls, messages, settings
+  hiring-service/          forms, roles, registrations, talent search, messages, settings, image library
   payment-service/         payments, providers, webhooks, refunds, receipts
   media-service/           uploads, processing worker, signed access, moderation
 infra/
@@ -60,7 +60,7 @@ docs/                      this documentation
 | api-gateway | 4000 | none | every service (HTTP proxy), Redis (rate limits) |
 | auth-service | 4001 | users, refresh tokens, auth audit | account (current legal versions), Redis (OTP, reset tokens), events |
 | account-service | 4002 | profiles, legal docs, consents, notifications, preferences, privacy requests | hiring (master form), media (asset lookup), SMTP, events |
-| hiring-service | 4003 | forms and versions, roles, registrations, periods, casting calls, applications, threads, messages, settings | account (profiles), payment (create checkout), media (lookup/resolve), events |
+| hiring-service | 4003 | forms and versions, roles, registrations, periods, threads, messages, settings, image library (`brand_images`) and website image slots | account (profiles), payment (create checkout), media (lookup/resolve), events |
 | payment-service | 4004 | payments, payment events, webhook events, refunds, receipt sequence | provider API, events |
 | media-service | 4005 | media assets (metadata only) | S3, ffmpeg/sharp, ClamAV (optional), events |
 
@@ -88,7 +88,7 @@ Each service runs its own SQL migrations at startup (`services/*/migrations/*.sq
 
    - returns 404 for `/internal/*`;
    - verifies the JWT unless the route is public (see `PUBLIC` in `policy.ts`);
-   - on `/admin/*`, requires `admin`/`super_admin`, or `casting` for the talent, requirements, threads and applications paths;
+   - on `/admin/*`, requires `admin`/`super_admin`, or `casting` for the talent-search and messaging paths (`hiring/admin/{talent,threads}`);
    - requires a verified email for checkout and free activation;
    - strips client identity headers, injects `x-internal-key`, `x-user-id`, `x-user-role`, `x-user-email`, `x-user-name`, `x-request-id`, `x-real-ip`, and proxies with the prefix removed.
 3. The service does fine-grained authorisation (`requireAuth`, `requireAdmin`, `requireRole`, ownership checks).
@@ -113,7 +113,7 @@ Events are published with `bus.publish(name, payload)` and delivered to each sub
 | `RegistrationExpiring` / `RegistrationExpired` | hiring (job) | account | Renewal reminders |
 | `MessageSent` | hiring | account | "New message" notice + email |
 | `MediaProcessingCompleted` | media | account | Notice when processing fails or a file is rejected |
-| `CastingRequirementCreated`, `RolePublished` | hiring | account | Reserved (subscribed, no-op). Talent are notified of new casting calls via `NotificationRequested`. |
+| `RolePublished` | hiring | account | Reserved (subscribed, no-op) |
 | `UserStatusChanged`, `ProfileCompleted`, `RoleCreated`, `RoleRegistrationStarted`, `PaymentCreated`, `MediaUploaded` | various | none yet | Available for future consumers |
 
 Contracts live in `EventPayloads` and routing lives in `SUBSCRIPTIONS`, both in `packages/shared/src/events.ts`.
@@ -122,9 +122,9 @@ Contracts live in `EventPayloads` and routing lives in `SUBSCRIPTIONS`, both in 
 
 | Queue | Service | Schedule | What it does |
 |---|---|---|---|
-| `hiring-scheduler` / `registration-expiry` | hiring | every 15 min, plus once at startup | active → expiring_soon inside the warning window; → expired when the term ends; `payment_pending` older than 24 h → `form_completed` |
+| `hiring-scheduler` / `registration-expiry` | hiring | every 15 min, plus once at startup | active → expiring_soon inside the warning window; → expired when the term ends; `payment_pending` older than 24 h → `form_completed`; re-resolves cover image URLs (`syncImageUrls`) so expired licences stop showing |
 | `payment-reconcile` / `reconcile-pending` | payment | every 10 min | Re-checks pending payments with the provider (in case a webhook was missed) |
-| `media-processing` | media | on upload complete | `process` (sniff, scan, variants, HLS) and `purge` (deletes S3 objects 60 s after an asset is deleted) |
+| `media-processing` / `media-retention` | media | on upload complete; retention hourly | `process` (sniff, scan, variants, HLS, metadata-free original), `purge` (deletes S3 objects 60 s after an asset is deleted) and `retention` (removes abandoned, rejected and failed uploads) |
 
 The media worker can run inside the API process (`MEDIA_ROLE=all`) or as a separate container (`MEDIA_ROLE=worker`, with the API on `MEDIA_ROLE=api`).
 

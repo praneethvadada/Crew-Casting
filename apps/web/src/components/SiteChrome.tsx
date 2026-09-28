@@ -26,7 +26,6 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           <nav className="site-nav" aria-label="Main">
             <NavLink to="/casting-roles" className="nav">Casting Roles</NavLink>
             <a href="/#process" className="nav">How It Works</a>
-            <a href="/#call-sheet" className="nav">Casting Calls</a>
             {home ? (
               <Link to={home} className="btn btn-dark btn-sm hide-nav">{isStaff(user) ? 'Operations' : 'My Studio'}</Link>
             ) : (
@@ -48,7 +47,6 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           <nav>
             <Link to="/casting-roles">Casting roles</Link>
             <a href="/#process" onClick={() => setOpen(false)}>How it works</a>
-            <a href="/#call-sheet" onClick={() => setOpen(false)}>Casting calls</a>
             {home ? <Link to={home}>{isStaff(user) ? 'Operations' : 'My studio'}</Link> : <Link to="/login">Sign in</Link>}
           </nav>
           {!user && <Link to="/signup" className="btn btn-gold btn-block" style={{ marginTop: 'auto' }}>Create your casting profile</Link>}
@@ -78,7 +76,7 @@ export function SiteFooter() {
           <div>
             <h4>Productions</h4>
             <ul>
-              <li><a href="mailto:casting@canadacastingstudio.com">Post a casting call</a></li>
+              <li><a href="mailto:casting@canadacastingstudio.com">Find talent for a production</a></li>
               <li><a href="mailto:casting@canadacastingstudio.com">Search talent</a></li>
               <li><Link to="/admin/login">Casting team sign in</Link></li>
             </ul>

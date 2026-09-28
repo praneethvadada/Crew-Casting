@@ -278,16 +278,19 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
   /** Admin communication: in-app (and optional email) notice to users. */
   app.post('/admin/notifications/broadcast', async (req) => {
     const admin = requireAdmin(req);
-    const b = parse(z.object({ userIds: z.array(z.string().uuid()).optional(), title: z.string().min(1).max(140), body: z.string().min(1).max(4000), link: z.string().optional(), email: z.boolean().default(false) }), req.body);
+    const b = parse(z.object({ userIds: z.array(z.string().uuid()).optional(), title: z.string().min(1).max(140), body: z.string().min(1).max(4000), link: z.string().max(300).optional(), email: z.boolean().default(false), audienceLabel: z.string().max(120).optional() }), req.body);
     const targets = b.userIds?.length ? b.userIds : (await db.query('SELECT user_id FROM profiles')).rows.map((r) => r.user_id as string);
     for (const userId of targets) await bus.publish('NotificationRequested', { userId, type: 'admin', title: b.title, body: b.body, link: b.link, email: b.email });
-    await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.broadcast_sent', ip: clientIp(req), requestId: req.id, meta: { recipients: targets.length, title: b.title } });
+    await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.broadcast_sent', ip: clientIp(req), requestId: req.id, meta: { recipients: targets.length, title: b.title, body: b.body, link: b.link ?? null, email: b.email, audience: b.audienceLabel ?? (b.userIds?.length ? 'Selected people' : 'All talent') } });
     return { ok: true, recipients: targets.length };
   });
 
   app.get('/admin/audit', async (req) => {
     requireAdmin(req);
-    const rows = (await db.query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 200')).rows;
+    const action = (req.query as Record<string, string>).action;
+    const rows = (await db.query(
+      `SELECT * FROM audit_logs ${action ? 'WHERE action = $1' : ''} ORDER BY id DESC LIMIT 200`, action ? [action] : [],
+    )).rows;
     return { items: rows };
   });
 
@@ -303,8 +306,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
     if (!b.userIds.length) return { profiles: [] };
     const rows = (await db.query('SELECT * FROM profiles WHERE user_id = ANY($1::uuid[])', [b.userIds])).rows;
     const form = await masterForm(deps);
+    // Casting visibility follows the user's consent: withdrawing the Casting
+    // Visibility Consent hides them from casting professionals until they accept again.
+    const visibilityDoc = (await db.query(`SELECT 1 FROM legal_documents WHERE type = 'casting_visibility' AND status = 'published' LIMIT 1`)).rowCount;
+    const withdrawn = new Set(visibilityDoc
+      ? (await db.query(
+        `SELECT u AS user_id FROM unnest($1::uuid[]) u WHERE NOT EXISTS (SELECT 1 FROM consents c WHERE c.user_id = u AND c.document_type = 'casting_visibility' AND c.withdrawn_at IS NULL)`,
+        [b.userIds],
+      )).rows.map((r) => r.user_id as string)
+      : []);
     return {
       profiles: rows.map((p) => ({
+        castingVisible: !withdrawn.has(p.user_id),
         userId: p.user_id,
         name: p.display_name || `${p.first_name} ${p.last_name}`.trim(),
         firstName: p.first_name,

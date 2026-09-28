@@ -17,13 +17,13 @@ const PUBLIC: [string, RegExp][] = [
   ['POST', /^\/api\/v1\/auth\/(signup|login|refresh|logout|password\/forgot|password\/reset)$/],
   ['GET', /^\/api\/v1\/auth\/\.well-known\/jwks\.json$/],
   ['GET', /^\/api\/v1\/accounts\/legal(\/[a-z_]+)?$/],
-  ['GET', /^\/api\/v1\/hiring\/(roles(\/[a-z0-9-]+)?|settings\/public|forms\/master|opportunities\/featured|site\/images)$/],
+  ['GET', /^\/api\/v1\/hiring\/(roles(\/[a-z0-9-]+)?|settings\/public|forms\/master|site\/images)$/],
   ['POST', /^\/api\/v1\/payments\/webhooks\/[a-z]+$/],
   ['GET', /^\/api\/v1\/media\/public\/assets\/[0-9a-f-]{36}$/],
 ];
 
 /** Staff paths casting professionals (non-admin) may use. */
-const CASTING_ALLOWED = /^\/api\/v1\/hiring\/admin\/(talent|requirements|threads|applications)(\/|$)/;
+const CASTING_ALLOWED = /^\/api\/v1\/hiring\/admin\/(talent|threads)(\/|$)/;
 
 export const isPublic = (method: string, path: string) => PUBLIC.some(([m, re]) => m === method && re.test(path));
 export const isInternal = (path: string) => /^\/api\/v1\/[a-z]+\/internal(\/|$)/.test(path);

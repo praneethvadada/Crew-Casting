@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { RichText } from '../../forms/RichTextEditor';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
@@ -71,13 +72,13 @@ export function CastingPortfolio({ data, banner }: { data: CastingProfileData; b
           <section className="dual" style={{ alignItems: 'start', marginBottom: 80 }}>
             <div className="stack gap-16">
               <span className="eyebrow">Biography</span>
-              {bio && <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(22px, 2.2vw, 30px)', lineHeight: 1.4, whiteSpace: 'pre-wrap' }}>{bio}</p>}
-              {credits && <><span className="eyebrow" style={{ marginTop: 24 }}>Selected credits</span><p style={{ whiteSpace: 'pre-wrap', color: 'var(--ink-2)' }}>{credits}</p></>}
+              {bio && (ans('bio')?.type === 'rich_text' ? <RichText value={ans('bio')?.value} className="lead-text" /> : <p style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(22px, 2.2vw, 30px)', lineHeight: 1.4, whiteSpace: 'pre-wrap' }}>{bio}</p>)}
+              {credits && <><span className="eyebrow" style={{ marginTop: 24 }}>Selected credits</span>{ans('credits')?.type === 'rich_text' ? <RichText value={ans('credits')?.value} /> : <p style={{ whiteSpace: 'pre-wrap', color: 'var(--ink-2)' }}>{credits}</p>}</>}
             </div>
             <div className="stack gap-32">
               {langs && <div className="stack gap-12"><span className="eyebrow">Languages</span><div className="row gap-8 wrap">{langs.split(', ').map((l) => <span className="tag" key={l}>{l}</span>)}</div></div>}
               {skills.length > 0 && <div className="stack gap-12"><span className="eyebrow">Special skills</span><div className="row gap-8 wrap">{skills.map((l) => <span className="tag" key={l}>{l}</span>)}</div></div>}
-              {other.length > 0 && <dl className="dl">{other.map((a) => <div key={a.key} style={{ display: 'contents' }}><dt>{a.label}</dt><dd>{a.display}</dd></div>)}</dl>}
+              {other.length > 0 && <dl className="dl">{other.map((a) => <div key={a.key} style={{ display: 'contents' }}><dt>{a.label}</dt><dd>{a.type === 'rich_text' ? <RichText value={a.value} /> : a.display}</dd></div>)}</dl>}
             </div>
           </section>
         )}
@@ -99,7 +100,7 @@ export function CastingPortfolio({ data, banner }: { data: CastingProfileData; b
         {roles.map((r) => r.answers.length > 0 && (
           <section className="role-dossier" key={r.registrationId}>
             <div className="stack gap-12"><span className="eyebrow">Casting category</span><h2 className="display-m">{r.roleName}</h2><Status status={r.status} />{r.expiresAt && <span className="muted">Registered until {date(r.expiresAt)}</span>}</div>
-            <dl>{r.answers.filter((a) => !MEDIA.has(a.type)).map((a) => <div key={a.key} style={{ display: 'contents' }}><dt>{a.label}</dt><dd>{a.display}</dd></div>)}</dl>
+            <dl>{r.answers.filter((a) => !MEDIA.has(a.type)).map((a) => <div key={a.key} style={{ display: 'contents' }}><dt>{a.label}</dt><dd>{a.type === 'rich_text' ? <RichText value={a.value} /> : a.display}</dd></div>)}</dl>
           </section>
         ))}
 
@@ -123,6 +124,12 @@ export default function CastingProfile() {
   if (!data) return <Empty title="Profile unavailable" />;
   return (
     <CastingPortfolio data={data} banner={
+      (data.profile as any).castingVisible === false ? (
+        <div className="banner">
+          <span className="row gap-12"><Icon name="lock" size={20} /><span><strong>Hidden from casting.</strong> You withdrew your Casting Visibility Consent, so casting professionals cannot find or view this profile.</span></span>
+          <Link to="/studio/settings" className="btn btn-outline btn-xs">Review consent</Link>
+        </div>
+      ) :
       <div className="banner">
         <span className="row gap-12"><Icon name="eye" size={20} /><span><strong>This is what casting professionals see.</strong> <span className="hide-mobile">Contact details, private answers and identity documents are never shown.</span></span></span>
         <div className="row gap-8">{params.get('welcome') && <Link to="/studio/register" className="btn btn-gold btn-xs">Register for a role</Link>}<Link to="/studio/profile" className="btn btn-outline btn-xs">Edit profile</Link></div>
