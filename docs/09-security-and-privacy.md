@@ -35,7 +35,7 @@
 - **Gateway:** helmet (strict CSP for API responses, `frame-ancestors 'none'`, `CORP same-site`, HSTS with preload in production); CORS limited to `CORS_ORIGINS` with credentials; request body limit 5 MB (2 MB per service).
 - **Rate limits (Redis):** 300 requests per minute per IP globally, plus the stricter per-endpoint limits in [02-architecture.md](02-architecture.md).
 - **TLS:** terminated at Nginx behind Cloudflare in production (see [11-deployment.md](11-deployment.md)).
-- **Web app CSP and headers:** set in Nginx (`infra/nginx/templates/default.conf.template`): HSTS, `X-Frame-Options: DENY`, nosniff, a referrer policy, a permissions policy, and a CSP that allows only self, Google Fonts and the S3 origin (plus `CSP_EXTRA_SOURCES`). Behind Cloudflare, the client IP comes from `CF-Connecting-IP`, so restrict 80/443 to Cloudflare IPs.
+- **Web app CSP and headers:** set in Nginx (`infra/nginx/templates-standalone/` and `templates-shared/`, which share the same headers and CSP): HSTS, `X-Frame-Options: DENY`, nosniff, a referrer policy, a permissions policy, and a CSP that allows only self, Google Fonts and the S3 origin (plus `CSP_EXTRA_SOURCES`). Behind Cloudflare, the client IP comes from `CF-Connecting-IP`, so restrict 80/443 to Cloudflare IPs. On the shared server, our containers are published only on `127.0.0.1:18080`, and the server's own firewall and Nginx are left as the owner set them.
 
 ## Audit log
 
@@ -81,7 +81,7 @@
 
 ## Canadian data residency
 - **Media and backups:** enforced to stay in AWS Canada regions (see [08-media.md](08-media.md)).
-- **The database:** the server's location must also be in Canada. **Hostinger VPS has no Canadian data centre**, so hosting must be a Canadian VPS or AWS in `ca-central-1` (see STATUS, open decisions).
+- **The database:** the owner chose the existing Hostinger VPS (2026-09-28), which has **no Canadian data centre**. So PostgreSQL, which holds account and profile data, is stored outside Canada (see D-28). Before launch, the Privacy Policy must name that country instead of saying all data is stored in Canada. Moving to a Canadian VPS or AWS `ca-central-1` later needs no code changes.
 - **Processing outside Canada:** Stripe (payments), the email provider and Cloudflare (network) may process data outside Canada. This is disclosed in the Privacy Policy, as PIPEDA requires.
 
 ## Legal documents (v2026.2, Canadian)

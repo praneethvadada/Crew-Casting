@@ -23,7 +23,7 @@ flowchart LR
   AC -->|SMTP| MAIL[Email provider]
 ```
 
-In local development Nginx is replaced by the Vite dev server, which proxies `/api` to the gateway. S3 is SeaweedFS and email is Mailpit.
+In production, the Nginx in front is either our own container on 80/443 (standalone) or the server's own Nginx forwarding to our web container on `127.0.0.1:18080` (shared server). See [11-deployment.md](11-deployment.md#edge-modes-standalone-or-shared-server). In local development Nginx is replaced by the Vite dev server, which proxies `/api` to the gateway. S3 is SeaweedFS and email is Mailpit.
 
 ## Repository layout
 

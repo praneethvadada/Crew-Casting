@@ -36,6 +36,8 @@ RUN npm prune --omit=dev --no-audit --no-fund && npm cache clean --force
 # ── 4. Backend service image ────────────────────────────────────────────────
 FROM ${NODE_IMAGE} AS service
 ARG SERVICE
+# Label every image so clean-up on a shared server only ever touches ours.
+LABEL com.canadacastingstudio.project="ccs"
 RUN test -n "$SERVICE" || (echo "Build with --build-arg SERVICE=<service-dir>" && exit 1)
 RUN if [ "$SERVICE" = "media-service" ]; then apk add --no-cache ffmpeg; fi
 ENV NODE_ENV=production SERVICE=${SERVICE}
@@ -51,6 +53,11 @@ CMD ["node", "dist/index.js"]
 
 # ── 5. Web app served by Nginx (also the TLS / reverse proxy entry point) ───
 FROM nginx:1.27-alpine AS web
-COPY infra/nginx/templates /etc/nginx/templates
+LABEL com.canadacastingstudio.project="ccs"
+# Two edge configurations; NGINX_ENVSUBST_TEMPLATE_DIR picks one at start:
+#   standalone — this container owns ports 80/443 and terminates TLS itself
+#   shared     — behind the server's own Nginx, plain HTTP on 127.0.0.1 only
+COPY infra/nginx/templates-standalone /etc/nginx/templates-standalone
+COPY infra/nginx/templates-shared /etc/nginx/templates-shared
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
-ENV DOMAIN=localhost CSP_EXTRA_SOURCES=""
+ENV DOMAIN=localhost CSP_EXTRA_SOURCES="" NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/templates-standalone

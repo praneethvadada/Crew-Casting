@@ -7,7 +7,7 @@ Everything outside the code that production needs, in the order to do it. Work t
 | You need | What it is for | Cost (approx.) |
 |---|---|---|
 | A domain (e.g. `canadacastingstudio.com`) | The website address | ~$15–25/year |
-| A **Canadian** VPS (Ubuntu 24.04, 4 GB RAM or more) | Runs the platform and the database | ~$10–30/month |
+| A VPS (Ubuntu 24.04, 4 GB RAM or more). The owner's existing Hostinger VPS is used in **shared mode** | Runs the platform and the database | Existing |
 | Cloudflare (free plan) | DNS, HTTPS, protection | Free |
 | AWS account | Media storage (S3), backups, email (SES) — all in Montréal | A few $/month to start |
 | Stripe account (Canada) | Card payments | Per transaction |
@@ -19,19 +19,53 @@ Everything outside the code that production needs, in the order to do it. Work t
 
 ## 1. The server (VPS)
 
-**Location must be in Canada.** Our Privacy Policy says personal data is stored in Canada, and the database runs on this server. Hostinger has no Canadian location, so use one of these instead:
-- OVHcloud (Beauharnois, QC);
-- DigitalOcean (Toronto);
-- Vultr (Toronto);
-- AWS Lightsail (Montréal).
+**Two ways to host:**
+- **Shared server** (the owner's Hostinger VPS, which already runs other sites and containers). Follow **1A**. Our platform adds its own containers on a private port, `127.0.0.1:18080`, plus one site in the server's existing Nginx. Nothing else on the server is changed, restarted or stopped.
+- **Dedicated server** (used only for this platform). Follow **1B**.
 
-Choose **Ubuntu 24.04**, at least **2 vCPU / 4 GB RAM** (8 GB if you expect many video uploads), and 80 GB+ disk.
+> **Data location:** Hostinger has no Canadian data centre, so on the Hostinger VPS the database is outside Canada. Media and backups are still stored only in AWS Montréal. Before launch, update the Privacy Policy's storage-location wording (Admin → Privacy & legal) to name where the database is.
 
-1. On your computer, create the key GitHub will use to deploy:
+### 1A. Shared server (Hostinger VPS)
+
+**Do these steps in order, and read each command before running it.** The checks in step 2 only read; they change nothing.
+
+1. On your computer, create the key GitHub will use to deploy. Skip this if `~/.ssh/ccs_deploy` already exists:
    ```bash
    ssh-keygen -t ed25519 -f ~/.ssh/ccs_deploy -C "github-actions-deploy" -N ""
    ```
-   This creates `~/.ssh/ccs_deploy` (private key, for GitHub) and `~/.ssh/ccs_deploy.pub` (public key, for the server).
+2. **Read-only checks** (log in as root: `ssh root@<server-ip>`):
+   ```bash
+   docker compose version                                  # must print v2.x
+   nginx -v                                                # 1.24 on Ubuntu 24.04 (the site file uses 1.24 syntax)
+   ss -tlnp | grep ':18080 ' || echo "18080 is free"       # our private port must be free
+   docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'
+                                                           # 172.30.50.0/24 must not be listed
+   ls /etc/nginx/sites-enabled /etc/nginx/conf.d
+   grep -rn "server_name" /etc/nginx/sites-enabled /etc/nginx/conf.d   # our domain must not be used yet
+   free -h && df -h /                                      # our stack is capped at about 5 GB RAM
+   ```
+   - If 18080 is taken, pick another free port and set `CCS_HTTP_PORT` in `.env.production` (step 3), and in the site file.
+   - If the subnet is taken, set `CCS_SUBNET` to a free `/24`.
+3. From your computer, in the project folder, copy the safe setup script over and run it with the deploy **public** key. It only creates the `deploy` user, adds it to the docker group, installs the key and creates `/opt/ccs`. It never touches packages, ufw, SSH settings, Docker, Nginx or other containers:
+   ```bash
+   scp infra/deploy/shared-server-setup.sh root@<server-ip>:/root/ccs-setup.sh
+   ssh root@<server-ip> "sh /root/ccs-setup.sh '$(cat ~/.ssh/ccs_deploy.pub)'"
+   ```
+4. Check that key login works (it only lists containers):
+   ```bash
+   ssh -i ~/.ssh/ccs_deploy deploy@<server-ip> docker ps
+   ```
+5. **Do not run `server-setup.sh` on this server.** It is for dedicated servers: it changes the firewall and SSH settings.
+
+The host Nginx site is added **after** the first deploy, because it needs the certificate that the deploy writes (see [§7](#7-first-deploy)).
+
+> **Note:** members of the `docker` group can control every container on the server, including your other projects. Keep `~/.ssh/ccs_deploy` safe; it is only stored in the GitHub secret.
+
+### 1B. Dedicated server
+
+Choose **Ubuntu 24.04**, at least **2 vCPU / 4 GB RAM** (8 GB if you expect many video uploads), and 80 GB+ disk. A Canadian location (OVHcloud Beauharnois, DigitalOcean or Vultr Toronto, AWS `ca-central-1`) keeps all data in Canada.
+
+1. Create the deploy key as in 1A step 1.
 2. Log in to the new server as root. Use the password or key your provider gave you.
 3. Prepare the server by running the setup script. It installs Docker, sets up the firewall (only 22/80/443), automatic security updates and fail2ban, and creates a `deploy` user:
    ```bash
@@ -45,8 +79,9 @@ Choose **Ubuntu 24.04**, at least **2 vCPU / 4 GB RAM** (8 GB if you expect many
    sh setup.sh      # run again: now that a key exists, password and root login are switched off
    ```
 5. From your computer, check that key login works: `ssh -i ~/.ssh/ccs_deploy deploy@<server-ip> docker ps`.
+6. Generate the settings in step 3 with `--standalone`.
 
-**Goes to GitHub:**
+**Goes to GitHub (both ways):**
 - `VPS_HOST` = server IP;
 - `VPS_SSH_KEY` = the full contents of `~/.ssh/ccs_deploy`;
 - optional `VPS_KNOWN_HOSTS` = output of `ssh-keyscan <server-ip>`.
@@ -71,9 +106,10 @@ On your computer, in the project folder:
 ```bash
 node infra/scripts/gen-prod-env.mjs --domain canadacastingstudio.com --admin-email you@yourcompany.ca
 ```
-This creates **`.env.production`** (private, not committed). It has:
+Add `--standalone` only for a dedicated server (1B). This creates **`.env.production`** (private, not committed). It has:
 - fresh secrets: the internal API key, the sign-in token keys, the database password and the first admin password;
-- the domain, and email set up for Amazon SES in Montréal.
+- the domain, and email set up for Amazon SES in Montréal;
+- the edge mode: `COMPOSE_PROFILES=shared` (our site on `127.0.0.1:18080`, `CCS_HTTP_PORT`) or `standalone`.
 
 It prints what is still missing; the next steps fill those in.
 
@@ -141,7 +177,7 @@ In the repository on GitHub: **Settings → Secrets and variables → Actions**.
 
 | Name | Value |
 |---|---|
-| `DEPLOY_ENABLED` | `true`. Until this is set, pushes only build and publish images. |
+| `DEPLOY_ENABLED` | `true`, set it only once steps 1–5 are done. Until then, pushes only build and publish images and nothing reaches the server. |
 | `PUBLIC_WEB_URL` | `https://<your-domain>` (used for the post-deploy health check) |
 
 Optional: **Settings → Environments → production → Required reviewers** adds yourself, so every deploy waits for your approval.
@@ -152,12 +188,24 @@ To change a setting later, update `.env.production`, paste it into the `PRODUCTI
 
 1. Push the code to `main`. **CI** runs typecheck, build, unit tests and the full end-to-end test. When it passes, **Deploy** builds the images and deploys them.
 2. Then **Actions → Deploy → Run workflow**, tick **"Seed initial data"**, and run it once. This creates the first admin, the legal documents, the Master Profile form and the casting roles.
-3. Open `https://<your-domain>`. Sign in at `/admin/login` with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env.production`, and **change the password immediately** (Settings).
-4. In the admin panel:
+3. **Shared server only:** connect the site to the server's own Nginx.
+   1. On the server, check our stack answers privately: `curl -s 127.0.0.1:18080/healthz` should return `"status":"ok"`.
+   2. On your computer, make a copy of `infra/nginx/host-site.conf.template` called `host-site.conf`, and replace `canadacastingstudio.com` with your domain. Copy it over: `scp host-site.conf root@<server-ip>:/root/ccs-site.conf`.
+   3. On the server, as root:
+      ```bash
+      cp /root/ccs-site.conf /etc/nginx/sites-available/ccs.conf
+      ln -s /etc/nginx/sites-available/ccs.conf /etc/nginx/sites-enabled/ccs.conf
+      nginx -t
+      ```
+   4. **Only if `nginx -t` says "syntax is ok" and "test is successful"**, reload Nginx: `systemctl reload nginx`.
+      - A reload is graceful: Nginx keeps serving the other sites and finishes open connections, so nothing stops.
+      - If `nginx -t` fails, nothing has changed yet. Undo with `rm /etc/nginx/sites-enabled/ccs.conf` and look at the error.
+4. Open `https://<your-domain>`. Sign in at `/admin/login` with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env.production`, and **change the password immediately** (Settings).
+5. In the admin panel:
    - **Imagery & rights:** upload approved photography (placeholders never show in production).
    - **Casting roles:** set real prices and validity periods.
-   - **Privacy & legal:** publish counsel-reviewed legal text as a new version.
-5. Run one real payment in Stripe test mode end to end before switching to live keys.
+   - **Privacy & legal:** publish counsel-reviewed legal text as a new version. On the Hostinger VPS, make sure it states where the database is.
+6. Run one real payment in Stripe test mode end to end before switching to live keys.
 
 ## 8. Everyday use
 
@@ -165,17 +213,18 @@ To change a setting later, update `.env.production`, paste it into the `PRODUCTI
 - **Rolling back:** Actions → Deploy → Run workflow → `tag` = `rollback`, or an earlier commit SHA.
 - **Server commands** (as `deploy`, in `/opt/ccs`):
   - `docker compose ps`
+  - `curl -s 127.0.0.1:18080/healthz` (shared server)
   - `docker compose logs -f gateway`
   - `docker compose exec backup backup.sh once` (backup now)
 - **Monitoring:** add a free uptime check (e.g. UptimeRobot) on `https://<your-domain>/healthz`.
 
 ## Checklist
 
-- [ ] Canadian VPS created, `server-setup.sh` run, deploy key working
+- [ ] Server prepared: read-only checks done and `shared-server-setup.sh` run (or `server-setup.sh` on a dedicated server); deploy key working
 - [ ] Domain on Cloudflare, DNS proxied, SSL Full (strict), origin certificate saved
 - [ ] `.env.production` generated
 - [ ] AWS: `setup-aws.sh` run; SES DNS records added, SMTP credentials created, production access requested
 - [ ] Stripe: account verified; restricted key and webhook secret created (test first, then live)
 - [ ] GitHub: the 5 secrets and 2 variables set
-- [ ] First deploy done with "Seed initial data"; admin password changed
-- [ ] Real photography uploaded; prices confirmed; legal text reviewed by counsel
+- [ ] First deploy done with "Seed initial data"; host Nginx site added and `nginx -t` passed (shared server); admin password changed
+- [ ] Real photography uploaded; prices confirmed; legal text reviewed by counsel (including where the data is stored)

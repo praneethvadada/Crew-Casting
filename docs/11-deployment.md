@@ -2,9 +2,15 @@
 
 > **Setting up for the first time?** Follow [12-go-live-setup.md](12-go-live-setup.md): it lists every account, key and secret in order.
 
-> **Status (2026-09-28):** everything needed to deploy is built and tested locally. That means the Dockerfile, production compose, Nginx, backups, the deploy script with auto-rollback, and the GitHub Actions CI/CD. The production images passed the full end-to-end test (69 checks) through Nginx over HTTPS, and a backup and restore were tested. **Still to do:** get the VPS, set up the AWS/Stripe/SMTP accounts, and add the GitHub secrets. See the [first-time setup](#first-time-setup-once) below.
+> **Status (2026-09-28):** everything needed to deploy is built and tested locally:
+> - the Dockerfile, production compose, Nginx, backups, the deploy script with auto-rollback, and the GitHub Actions CI/CD;
+> - a **shared-server mode** for the owner's existing Hostinger VPS, which already runs other sites (see [Edge modes](#edge-modes-standalone-or-shared-server)).
+>
+> The production images passed the full end-to-end test (69 checks) through Nginx over HTTPS, and a backup and restore were tested. **Still to do:** set up the AWS/Stripe/SMTP accounts, add the GitHub secrets, and prepare the VPS. See [12-go-live-setup.md](12-go-live-setup.md).
 
-> ⚠️ **Hosting location:** the Privacy Policy states that personal data is stored in Canada. **Hostinger VPS has no Canadian data centre**, so the database would be outside Canada. Use a Canadian VPS (OVHcloud Beauharnois, DigitalOcean Toronto, Vultr Toronto) or AWS Lightsail/EC2 in `ca-central-1`. Every file here works unchanged on any Ubuntu server.
+> ⚠️ **Hosting location:** Hostinger has no Canadian data centre, and the owner has chosen the existing Hostinger VPS. So the **database (account and profile data) is stored outside Canada**. Media and backups are still enforced to AWS Montréal.
+> - Before launch, the Privacy Policy's storage-location wording must say this, and name the country, instead of "stored in Canada".
+> - To bring everything into Canada later, move to a Canadian VPS or AWS in `ca-central-1`. Every file here works unchanged on any Ubuntu server.
 
 ## How an update goes live
 
@@ -30,8 +36,8 @@ flowchart LR
 ```mermaid
 flowchart TB
   CF[Cloudflare<br/>DNS · TLS · WAF] --> NX
-  subgraph VPS [Hostinger VPS — /opt/ccs — docker compose]
-    NX[nginx: ccs-web image<br/>:80 :443 · web app · /api proxy · CSP] --> GW[gateway]
+  subgraph VPS [Hostinger VPS — /opt/ccs — docker compose project ccs]
+    NX[web: ccs-web image<br/>shared: 127.0.0.1:18080 behind the host Nginx<br/>standalone: :80 :443<br/>web app · /api proxy · CSP] --> GW[gateway]
     GW --> AU[auth] & AC[account] & HI[hiring] & PA[payment] & MA[media · api]
     MW[media-worker<br/>ffmpeg · sharp]
     PG[(postgres 17 · 5 DBs)]
@@ -47,17 +53,44 @@ flowchart TB
 
 The whole site is served from **one domain**: the web app at `/` and the API at `/api/`. So there is no CORS, the refresh cookie stays first-party, and `VITE_API_URL` is empty.
 
+## Edge modes: standalone or shared server
+
+`COMPOSE_PROFILES` in `.env` chooses how traffic reaches the platform. It is required: `deploy.sh` refuses to guess.
+
+| | `shared` (the owner's Hostinger VPS) | `standalone` (a server used only for this platform) |
+|---|---|---|
+| Who owns ports 80/443 | The server's own Nginx, which keeps serving every other site | Our `nginx` container |
+| Our entry point | The `web` container, published **only on `127.0.0.1:${CCS_HTTP_PORT}`** (default 18080), plain HTTP | The `nginx` container on `:80` and `:443` |
+| TLS | The host Nginx, with the Cloudflare origin certificate from `/opt/ccs/certs` | Our container, with the same certificate |
+| Host setup | One site file: `infra/nginx/host-site.conf.template`, then `nginx -t` and a graceful `systemctl reload nginx` | `infra/deploy/server-setup.sh` (Docker, ufw, fail2ban, SSH hardening) |
+| Server preparation | `infra/deploy/shared-server-setup.sh`: deploy user, key, `/opt/ccs` only | `server-setup.sh` |
+| Nginx template in the image | `infra/nginx/templates-shared/` | `infra/nginx/templates-standalone/` |
+
+The same `ccs-web` image serves both modes; `NGINX_ENVSUBST_TEMPLATE_DIR` selects the template when the container starts.
+
+**Safety rules on a shared server** (all built in):
+- Everything belongs to compose project `ccs`, so `docker compose` commands in `/opt/ccs` (including `--remove-orphans`) only affect our containers.
+- The project has its own private network, pinned to `CCS_SUBNET` (default `172.30.50.0/24`), so it cannot collide with other projects' Docker networks.
+- Every container has a CPU and memory cap. The total is about 5 GB of RAM at most, and each service is capped at between 0.5 and 1.5 CPU cores.
+- Our images carry the label `com.canadacastingstudio.project=ccs`. `deploy.sh` prunes only images with that label, never anyone else's.
+- The only published port is `127.0.0.1:18080`, which is not reachable from the internet. Postgres and Redis are never published.
+- `shared-server-setup.sh` never installs packages or touches ufw, SSH settings, the Docker daemon, Nginx or other containers.
+- `server-setup.sh` is for dedicated servers only. **Never run it on a shared server:** it changes the firewall and SSH.
+
 ## Files
 
 | File | Purpose |
 |---|---|
 | `Dockerfile` | One multi-stage build (Node 22 Alpine). `--target service --build-arg SERVICE=<dir>` produces any backend service; `media-service` also gets ffmpeg. Images run as the non-root `node` user. `--target web` produces Nginx with the built web app. |
-| `infra/nginx/templates/default.conf.template` | Port 80 serves `/healthz` and redirects everything else to HTTPS. Port 443 uses the Cloudflare origin certificate, serves the web app with SPA fallback, proxies `/api/` to the gateway, caches `/assets` for a year, and sets HSTS, the **CSP** and other security headers. It also forwards the real client IP from `CF-Connecting-IP`. |
-| `docker-compose.yml` | The production/staging stack. **Only Nginx publishes ports.** Each service receives only its own secrets (only auth has the JWT private key). All containers have healthchecks, restart policies, log rotation, `no-new-privileges` and dropped capabilities. |
+| `infra/nginx/templates-standalone/default.conf.template` | Standalone mode. Port 80 serves `/healthz` and redirects everything else to HTTPS. Port 443 uses the Cloudflare origin certificate, serves the web app with SPA fallback, proxies `/api/` to the gateway, caches `/assets` for a year, and sets HSTS, the **CSP** and other security headers. It also forwards the real client IP from `CF-Connecting-IP`. |
+| `infra/nginx/templates-shared/default.conf.template` | Shared mode: plain HTTP on port 80 inside the container, with the same routes, headers and CSP. The client IP comes from `CF-Connecting-IP`, then `X-Real-IP` (set by the host Nginx). |
+| `infra/nginx/host-site.conf.template` | Shared mode: the one site file for the server's own Nginx (1.24 syntax). It terminates HTTPS for our domain and proxies to `127.0.0.1:18080`, redirecting HTTP to HTTPS. It includes install and undo commands. |
+| `docker-compose.yml` | The production/staging stack (compose project `ccs`). **Only the edge container publishes a port**: `nginx` (standalone profile) or `web` (shared profile). Every service has `cpus`/`mem_limit` caps, and the private network uses a pinned subnet. Each service receives only its own secrets (only auth has the JWT private key). All containers have healthchecks, restart policies, log rotation, `no-new-privileges` and dropped capabilities. |
 | `.env.production.example` | Every production variable (the template for `/opt/ccs/.env`) |
 | `infra/backup/` | Backup image: `backup.sh` runs a nightly `pg_dump -Fc` of all 5 DBs and uploads them to S3 with SSE. `restore.sh` restores a set, or a single DB. |
-| `infra/deploy/deploy.sh` | Runs on the server: pull, restart, health check, auto-rollback. Records `.deployed-tag` and `.previous-tag`. |
-| `infra/deploy/server-setup.sh` | One-time Ubuntu setup: Docker, firewall (22/80/443), fail2ban, unattended upgrades, deploy user, SSH hardening (applied only once a key is installed). |
+| `infra/deploy/deploy.sh` | Runs on the server: pull, restart, health check (`127.0.0.1:${CCS_HTTP_PORT}/healthz` in shared mode, `127.0.0.1/healthz` in standalone), and auto-rollback. It records `.deployed-tag` and `.previous-tag`, requires `COMPOSE_PROFILES`, and prunes only images labelled `ccs`. |
+| `infra/deploy/shared-server-setup.sh` | Shared servers: creates the `deploy` user (in the docker group), installs the deploy key, and creates `/opt/ccs`. Nothing else. |
+| `infra/deploy/server-setup.sh` | **Dedicated servers only.** One-time Ubuntu setup: Docker, firewall (22/80/443), fail2ban, unattended upgrades, deploy user, SSH hardening (applied only once a key is installed). |
 | `.github/workflows/ci.yml` | CI for every push and pull request |
 | `.github/workflows/deploy.yml` | CD from `main`: build and push 8 images to `ghcr.io/<owner>/ccs-*`, then SSH deploy. Writes `.env` and the origin certificate from the GitHub secrets `PRODUCTION_ENV`, `CF_ORIGIN_CERT` and `CF_ORIGIN_KEY` when present. Manual redeploy and rollback; a **Seed initial data** option for the first deploy; public `/healthz` check. |
 | `infra/scripts/gen-prod-env.mjs` | Creates `.env.production` with fresh production secrets |
@@ -80,6 +113,9 @@ The whole site is served from **one domain**: the web app at `/` and the API at 
   - create an **Origin Certificate** and save it as `origin.pem` + `origin.key`.
 
 ### 2. The VPS (Ubuntu 24.04)
+**Shared server (the Hostinger VPS):** follow [12-go-live-setup.md §1](12-go-live-setup.md#1-the-server-vps). It uses `shared-server-setup.sh` and the host site file, and changes nothing else on the server.
+
+**Dedicated server:**
 ```bash
 scp infra/deploy/server-setup.sh root@<vps>:/root/ && ssh root@<vps> sh /root/server-setup.sh
 ```
@@ -127,13 +163,14 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 
 | Task | Command |
 |---|---|
-| Status / health | `docker compose ps` · `curl -s localhost/healthz` |
+| Status / health | `docker compose ps` · `curl -s 127.0.0.1:18080/healthz` (shared) · `curl -s localhost/healthz` (standalone) |
+| Resource use | `docker stats --no-stream $(docker compose ps -q)` |
 | Logs | `docker compose logs -f --tail=100 gateway hiring` |
 | Deploy a version / roll back | `./deploy.sh <sha>` · `./deploy.sh rollback` |
 | Backup now | `docker compose exec backup backup.sh once` |
 | Restore (stop app services first) | `docker compose stop gateway auth account hiring payment media media-worker && docker compose run --rm backup restore.sh <timestamp> [db] && docker compose up -d` |
 | More transcoding capacity | `docker compose up -d --scale media-worker=3` |
-| Malware scanning | set `MALWARE_SCANNER=clamav`, then `docker compose --profile clamav up -d` |
+| Malware scanning | set `MALWARE_SCANNER=clamav` and add `clamav` to `COMPOSE_PROFILES` (e.g. `shared,clamav`), then `docker compose up -d` |
 
 ## Monitoring (minimum)
 - **External uptime check** (e.g. UptimeRobot or Better Stack) on `https://<domain>/healthz`. It returns 503 if any service or Redis is down.
@@ -150,6 +187,12 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 - The stack ran with `APP_ENV=staging` and a self-signed certificate. All services became healthy; the seeds ran inside the containers.
 - The smoke test passed through Nginx over HTTPS (69 checks, including real HLS transcoding). The security headers and CSP were present.
 - `backup.sh once` uploaded all 5 dumps, and `restore.sh` restored `ccs_payment`.
+- **Shared mode:**
+  - `docker compose config` resolves both profiles. `shared` publishes only `127.0.0.1:18080`; `standalone` publishes 80/443.
+  - Both edge templates pass `nginx -t` in the built image.
+  - The shared web container, pointed at a running gateway, served `/healthz`, the SPA and `/api` on `127.0.0.1:18080`, with HSTS and the CSP.
+  - `host-site.conf.template` passes `nginx -t` on `nginx:1.24`.
+  - `deploy.sh` mode detection was tested: missing profile → refuses; shared → port 18080 or `CCS_HTTP_PORT`; standalone → requires the certificates.
 
 ## Scaling path
 - **Transcoding:** add `media-worker` replicas, or move them to a second machine.

@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-09-28
 
-**Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally; waiting on the VPS, cloud accounts and GitHub secrets to go live.
+**Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally, including a shared-server mode for the owner's existing Hostinger VPS. Waiting on the server preparation, cloud accounts and GitHub secrets to go live.
 
 ## Snapshot
 
@@ -13,7 +13,7 @@
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
 | Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
 | Browser QA: payment, activation, messages and admin screens on mobile | ⏳ not yet |
-| Production deployment | 🟡 Dockerfile, compose, Nginx, backups, deploy script and CI/CD built; the production images passed 69/69 checks locally over HTTPS. Not live yet (needs the VPS and accounts). |
+| Production deployment | 🟡 Dockerfile, compose, Nginx, backups, deploy script and CI/CD built; the production images passed 69/69 checks locally over HTTPS. Shared-server mode validated locally (compose profiles, `nginx -t` on both templates and on the host site file with nginx 1.24, loopback proxy test). Not live yet. |
 | CI/CD | 🟡 GitHub Actions workflows written; they start running on the next push to GitHub |
 | Version control (git) | ✅ repository initialised ("First commit"); `.env` not tracked |
 
@@ -55,8 +55,21 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
   - `ci.yml` runs typecheck, build and the full-stack smoke test on every push and pull request.
   - `deploy.yml` builds images to GHCR and deploys over SSH, with automatic rollback.
 - [x] **Go-live tooling:** `gen-prod-env.mjs`, `infra/aws/setup-aws.sh` (Canadian S3, backups, least-privilege keys, SES), and a secrets-driven deploy workflow (`PRODUCTION_ENV`, `CF_ORIGIN_CERT`/`KEY`, a "Seed initial data" option, public health check). The guide is [12-go-live-setup.md](12-go-live-setup.md).
-- [ ] **Go-live setup:** get the VPS and run `infra/deploy/server-setup.sh`, then add the GitHub secrets and `DEPLOY_ENABLED=true`. Steps in [11-deployment.md](11-deployment.md#first-time-setup-once).
-- [ ] **VPS hardening:** scripted in `server-setup.sh` (ufw 22/80/443, key-only SSH, fail2ban, unattended upgrades; containers already non-root). Run it on the real server, and restrict 80/443 to Cloudflare IPs.
+- [x] **Shared-server mode** for the existing Hostinger VPS, which runs other sites (D-27):
+  - `COMPOSE_PROFILES=shared`, with our site only on `127.0.0.1:18080`;
+  - a host Nginx site file;
+  - resource caps, a pinned subnet and label-filtered image pruning;
+  - `shared-server-setup.sh`, which changes nothing else on the server.
+- [ ] **Go-live setup (Hostinger VPS, shared mode):**
+  1. Read-only checks, then `shared-server-setup.sh`.
+  2. GitHub secrets, then `DEPLOY_ENABLED=true`.
+  3. First deploy with seed.
+  4. Add the host Nginx site (`nginx -t`, then a graceful reload).
+
+  Steps are in [12-go-live-setup.md](12-go-live-setup.md#1a-shared-server-hostinger-vps). **Never run `server-setup.sh` on this server.**
+- [ ] **Privacy Policy storage location:** the database is on the Hostinger VPS, outside Canada (D-28). Update the storage-location and cross-border wording in the legal documents before launch, with counsel.
+- [ ] **Server security (owner's decision; we do not change it):** on the shared server, MySQL is published on `0.0.0.0:3307` and `3309`, and the Java apps on 8080–8083 are public. Consider limiting them to `127.0.0.1` or to trusted IPs. Our stack publishes only `127.0.0.1:18080`.
+- [ ] **VPS hardening (dedicated servers only):** scripted in `server-setup.sh` (ufw 22/80/443, key-only SSH, fail2ban, unattended upgrades; containers already non-root). It is not used on the shared Hostinger server.
 - [ ] **Staging and production environments:** separate `.env` / secrets per environment, never committed; separate S3 buckets and databases.
 - [x] **Backups:** the `backup` container runs a nightly `pg_dump` of all 5 DBs to a separate S3 bucket, and `restore.sh` restores a set. Both were tested locally.
 - [ ] **Backups (on the real server):** create the backups bucket, its lifecycle rule and IAM user; test a restore after go-live, then monthly. Redis AOF snapshots are still to do.
@@ -115,7 +128,7 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
 |---|---|
 | Header logo lockup | Currently the mark and wordmark side by side, cut from the official logo. Confirm, or supply an official horizontal version. |
 | Refund policy | Full or partial; the time window. Admin can already issue both. |
-| Hosting location (**blocking**) | Hostinger VPS has **no Canadian data centre** (USA, Europe, Asia and Brazil only). The server holds the database with all personal data, so a Hostinger VPS cannot meet the "stored in Canada" requirement. Options: a Canadian VPS (e.g. OVHcloud Beauharnois QC, DigitalOcean Toronto, Vultr Toronto), or AWS (Lightsail/EC2) in ca-central-1. The deployment setup works unchanged on any of them. |
+| Hosting location | **Decided 2026-09-28:** the owner's existing Hostinger VPS, in shared mode (D-27, D-28). Hostinger has no Canadian data centre, so the database is outside Canada; media and backups stay in AWS Montréal. Still to confirm: the Privacy Policy wording naming the VPS country (with counsel). A later move to a Canadian VPS needs no code changes. |
 | Data retention details | The Privacy Policy defaults are 30 days after a deletion request, six years for tax records and 30-day backups. Confirm them. |
 | Manual verification | Which roles require it. Currently only Stunt Performer. |
 | Real prices and validity | Seeded as examples (CAD, 13% HST). All are editable in admin. |
@@ -129,4 +142,4 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
 
 ## Recommended next step
 
-Push this work to GitHub so CI runs for the first time. Then provision the Hostinger VPS and cloud accounts (S3, Stripe, SMTP, Cloudflare) and follow the first-time setup in [11-deployment.md](11-deployment.md#first-time-setup-once). After that, every push to `main` deploys itself.
+Prepare the Hostinger VPS in shared mode, starting with the read-only checks in [12-go-live-setup.md §1A](12-go-live-setup.md#1a-shared-server-hostinger-vps). Then set up the cloud accounts (Cloudflare, AWS, Stripe) and the GitHub secrets, and set `DEPLOY_ENABLED=true` last. After that, every push to `main` deploys itself.

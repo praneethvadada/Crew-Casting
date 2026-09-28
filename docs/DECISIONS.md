@@ -153,3 +153,23 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
 ### D-26: Legal documents are Canadian (v2026.2)
 - Terms, Privacy Policy and Casting Visibility Consent are written for a Canadian corporation: PIPEDA, Law 25, CASL, provincial consumer protection, CAD with GST/HST, Canadian data storage and cross-border disclosure (Stripe, email, Cloudflare).
 - The text is kept in `legal-documents.ts` and is subject to counsel review.
+
+### D-27: Shared-server mode for the existing Hostinger VPS
+- **Context:** the owner's VPS already runs other sites, Docker containers, MySQL and its own Nginx on 80/443, and asked that nothing on it be stopped, even briefly.
+- **Decision:** a second edge mode, chosen by Compose profile (`COMPOSE_PROFILES=shared|standalone`, required; `deploy.sh` refuses to guess).
+  - In `shared` mode, the `web` container (the same `ccs-web` image, with the `templates-shared` Nginx config) listens only on `127.0.0.1:18080`.
+  - The server's own Nginx gets one site file (`infra/nginx/host-site.conf.template`) that terminates TLS with the Cloudflare origin certificate and proxies to it. It is added after `nginx -t`, with a graceful reload.
+- **Isolation:**
+  - compose project `ccs`;
+  - a pinned private subnet (`CCS_SUBNET`, default `172.30.50.0/24`);
+  - CPU and memory caps on every container (about 5 GB of RAM in total);
+  - an image label `com.canadacastingstudio.project=ccs`, so `deploy.sh` prunes only our images;
+  - `shared-server-setup.sh`, which only creates the deploy user, key and `/opt/ccs`.
+- **Rejected:** sharing ports 80/443 with a second Nginx (impossible without stopping the host one), and running `server-setup.sh` (it changes the firewall and SSH).
+
+### D-28: Hosting on the owner's Hostinger VPS (database outside Canada)
+- **Context:** D-25 concluded that the database server should also be in Canada. The owner chose to deploy on the existing Hostinger VPS anyway (2026-09-28). Hostinger has no Canadian location.
+- **Decision:** deploy there in shared mode (D-27).
+  - Media and backups stay enforced to AWS Canada in code (D-25 is unchanged for them).
+  - PostgreSQL, with account and profile data, is stored in the VPS's country.
+- **Consequence:** before launch, the Privacy Policy must state that location and the cross-border transfer, instead of "stored in Canada" (PIPEDA transparency; Law 25 privacy impact assessment for transfers outside Québec). Moving to a Canadian VPS later needs no code changes.

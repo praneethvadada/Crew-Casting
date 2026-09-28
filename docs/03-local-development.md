@@ -35,7 +35,7 @@ npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 | `npm test --workspaces --if-present` | Unit tests (Stripe webhook signature verification) |
 | `npm run build` | Build shared, then all services and the web app |
 | `npm run infra:down` | Stop the infrastructure containers (data is kept in volumes) |
-| `node infra/scripts/gen-prod-env.mjs --domain <d> --admin-email <e>` | Production settings file with fresh secrets (see 12-go-live-setup) |
+| `node infra/scripts/gen-prod-env.mjs --domain <d> --admin-email <e> [--standalone]` | Production settings file with fresh secrets. Shared-server mode by default (see 12-go-live-setup). |
 | `./infra/aws/setup-aws.sh --domain <d> --env prod --ses` | One-time AWS setup in Canada (run with your AWS admin login) |
 | `node infra/scripts/brand-assets.cjs apps/web/public/brand` | Regenerate every logo and icon file from `infra/brand/ccs-logo-source.png` |
 
@@ -136,14 +136,17 @@ Every service validates its env with zod at startup and exits on invalid config.
 
 | Variable | Purpose |
 |---|---|
-| `DOMAIN` | Nginx server name |
+| `COMPOSE_PROFILES` | **Required.** Edge mode: `shared` (behind the server's own Nginx, on `127.0.0.1:${CCS_HTTP_PORT}`) or `standalone` (our Nginx on 80/443). Add `clamav` to enable the scanner, e.g. `shared,clamav`. |
+| `CCS_HTTP_PORT` | Shared mode: the loopback port the web container listens on (default `18080`) |
+| `CCS_SUBNET` | The project's private Docker network (default `172.30.50.0/24`); must not overlap other networks on the server |
+| `DOMAIN` | Nginx server name (standalone mode) |
 | `REGISTRY` / `IMAGE_TAG` | Which images to run; `deploy.sh` sets `IMAGE_TAG` |
 | `CSP_EXTRA_SOURCES` | Extra image hosts allowed by the CSP (staging placeholders) |
 | `BACKUP_S3_BUCKET`, `BACKUP_PREFIX`, `BACKUP_HOUR_UTC`, `BACKUP_SSE`, `BACKUP_AWS_*`, `BACKUP_S3_ENDPOINT` | Nightly backups |
 
 `S3_SSE` and `BACKUP_SSE` default to `AES256` in production. Set them to an empty value to disable encryption for S3-compatible test stores.
 
-To run the production images locally, use `docker compose build`, then `docker compose --env-file <file> up -d`. You need `certs/origin.pem` and `origin.key` (a self-signed certificate is fine locally), then point the smoke test at them with `API=https://localhost/api/v1 NODE_TLS_REJECT_UNAUTHORIZED=0 node infra/scripts/smoke.mjs`.
+To run the production images locally, use `docker compose build`, then `docker compose --env-file <file> up -d`. In standalone mode you need `certs/origin.pem` and `origin.key` (a self-signed certificate is fine locally), then point the smoke test at them with `API=https://localhost/api/v1 NODE_TLS_REJECT_UNAUTHORIZED=0 node infra/scripts/smoke.mjs`.
 
 ## Troubleshooting
 

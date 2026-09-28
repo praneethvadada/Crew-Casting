@@ -31,7 +31,7 @@ Full project documentation lives in [`docs/`](docs/README.md). Start with [`docs
 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) records every change and is updated with each piece of work.
 
 ## Deployment
-Production runs on Docker Compose (`docker-compose.yml`, `Dockerfile`, `infra/nginx`, `infra/backup`, `infra/deploy`). GitHub Actions tests every push and deploys `main` automatically, with rollback. See [`docs/11-deployment.md`](docs/11-deployment.md).
+Production runs on Docker Compose (`docker-compose.yml`, `Dockerfile`, `infra/nginx`, `infra/backup`, `infra/deploy`). GitHub Actions tests every push and deploys `main` automatically, with rollback. It can run on a dedicated server, or on a shared server beside other sites (`COMPOSE_PROFILES=shared`: loopback port only, resource caps, nothing else touched). See [`docs/11-deployment.md`](docs/11-deployment.md).
 
 ## Status
 v1 is feature-complete. The deployment setup and CI/CD are built; going live needs the VPS and cloud accounts.

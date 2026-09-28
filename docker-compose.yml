@@ -1,8 +1,16 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Canada Casting Studio — production / staging stack (Hostinger VPS).
+# Canada Casting Studio — production / staging stack.
 #   Images are built and pushed by CI (.github/workflows/deploy.yml) and
 #   deployed with infra/deploy/deploy.sh <tag>. Values come from ./.env
-#   (template: .env.production.example). Only nginx publishes ports.
+#   (template: .env.production.example).
+#
+# Edge mode — set COMPOSE_PROFILES in .env:
+#   standalone  our Nginx owns ports 80/443 (a server used only for this platform)
+#   shared      the server already runs its own Nginx and other sites: our web
+#               container listens ONLY on 127.0.0.1:${CCS_HTTP_PORT} and the host
+#               Nginx forwards our domain to it (infra/nginx/host-site.conf).
+# Every container has CPU/memory caps so it cannot starve other workloads, and the
+# project uses its own private network — nothing is shared with other projects.
 # For local development use docker-compose.dev.yml instead.
 # ─────────────────────────────────────────────────────────────────────────────
 name: ccs
@@ -52,18 +60,40 @@ services:
   nginx:
     image: ${REGISTRY:-ccs}/ccs-web:${IMAGE_TAG:-latest}
     build: { context: ., target: web }
+    profiles: [standalone]
     restart: unless-stopped
     logging: *logging
     networks: [internal]
     ports: ["80:80", "443:443"]
+    cpus: 0.5
+    mem_limit: 128m
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
       CSP_EXTRA_SOURCES: ${CSP_EXTRA_SOURCES:-}
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates-standalone
     volumes: ["./certs:/etc/nginx/certs:ro"]
     depends_on:
       gateway: { condition: service_healthy }
 
+  # Shared-server edge: plain HTTP on the loopback interface only.
+  web:
+    image: ${REGISTRY:-ccs}/ccs-web:${IMAGE_TAG:-latest}
+    profiles: [shared]
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    ports: ["127.0.0.1:${CCS_HTTP_PORT:-18080}:80"]
+    cpus: 0.5
+    mem_limit: 128m
+    environment:
+      CSP_EXTRA_SOURCES: ${CSP_EXTRA_SOURCES:-}
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates-shared
+    depends_on:
+      gateway: { condition: service_healthy }
+
   gateway:
+    cpus: 0.5
+    mem_limit: 256m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-api-gateway:${IMAGE_TAG:-latest}
     build: { context: ., target: service, args: { SERVICE: api-gateway } }
@@ -84,6 +114,8 @@ services:
       media: { condition: service_healthy }
 
   auth:
+    cpus: 0.5
+    mem_limit: 384m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-auth-service:${IMAGE_TAG:-latest}
     build: { context: ., target: service, args: { SERVICE: auth-service } }
@@ -102,6 +134,8 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
 
   account:
+    cpus: 0.5
+    mem_limit: 256m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-account-service:${IMAGE_TAG:-latest}
     build: { context: ., target: service, args: { SERVICE: account-service } }
@@ -118,6 +152,8 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4002/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
 
   hiring:
+    cpus: 1.0
+    mem_limit: 512m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-hiring-service:${IMAGE_TAG:-latest}
     build: { context: ., target: service, args: { SERVICE: hiring-service } }
@@ -129,6 +165,8 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4003/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
 
   payment:
+    cpus: 0.5
+    mem_limit: 256m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-payment-service:${IMAGE_TAG:-latest}
     build: { context: ., target: service, args: { SERVICE: payment-service } }
@@ -142,6 +180,8 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4004/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
 
   media:
+    cpus: 0.5
+    mem_limit: 384m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-media-service:${IMAGE_TAG:-latest}
     build: { context: ., target: service, args: { SERVICE: media-service } }
@@ -154,6 +194,8 @@ services:
 
   # Image variants + HLS transcoding, scaled independently from the API.
   media-worker:
+    cpus: 1.5
+    mem_limit: 1536m
     <<: *app
     image: ${REGISTRY:-ccs}/ccs-media-service:${IMAGE_TAG:-latest}
     environment:
@@ -164,6 +206,8 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4005/health"], interval: 30s, timeout: 5s, retries: 5, start_period: 30s }
 
   postgres:
+    cpus: 1.0
+    mem_limit: 1g
     image: postgres:17-alpine
     restart: unless-stopped
     logging: *logging
@@ -177,6 +221,8 @@ services:
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ccs}"], interval: 5s, retries: 20 }
 
   redis:
+    cpus: 0.5
+    mem_limit: 384m
     image: redis:7-alpine
     restart: unless-stopped
     logging: *logging
@@ -186,6 +232,8 @@ services:
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
 
   backup:
+    cpus: 0.5
+    mem_limit: 256m
     image: ${REGISTRY:-ccs}/ccs-backup:${IMAGE_TAG:-latest}
     build: { context: infra/backup }
     restart: unless-stopped
@@ -209,6 +257,8 @@ services:
 
   # Optional malware scanning: `docker compose --profile clamav up -d` and set MALWARE_SCANNER=clamav.
   clamav:
+    cpus: 1.0
+    mem_limit: 1536m
     image: clamav/clamav:stable
     profiles: [clamav]
     restart: unless-stopped
@@ -216,7 +266,11 @@ services:
     networks: [internal]
 
 networks:
-  internal: {}
+  # Fixed private range (does not overlap the server's existing Docker networks).
+  internal:
+    ipam:
+      config:
+        - subnet: ${CCS_SUBNET:-172.30.50.0/24}
 
 volumes:
   pgdata: {}

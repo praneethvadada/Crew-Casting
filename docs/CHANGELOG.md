@@ -4,6 +4,50 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-09-28: Shared-server mode for the existing Hostinger VPS
+
+**Why:** the owner is deploying to their existing Hostinger VPS, which already runs other sites, Docker containers, MySQL and its own Nginx on 80/443. They asked that nothing there be stopped, even for a second.
+
+**Added:**
+- `COMPOSE_PROFILES` edge modes in `docker-compose.yml`:
+  - `standalone`: the existing `nginx` service on 80/443;
+  - `shared`: a new `web` service published only on `127.0.0.1:${CCS_HTTP_PORT:-18080}`.
+- `infra/nginx/templates-shared/default.conf.template`: plain HTTP behind the host Nginx, with the same routes, headers and CSP. The real IP comes from `CF-Connecting-IP`, then `X-Real-IP`.
+- `infra/nginx/host-site.conf.template`: the one site file for the server's Nginx (1.24 syntax), with install and undo commands.
+- `infra/deploy/shared-server-setup.sh`: creates the deploy user, key and `/opt/ccs` only. It does not touch packages, ufw, SSH, Docker, Nginx or other containers.
+- `COMPOSE_PROFILES`, `CCS_HTTP_PORT` and `CCS_SUBNET` in `.env.production.example`. `gen-prod-env.mjs` defaults to `shared`, with `--standalone` for dedicated servers.
+
+**Changed:**
+- `infra/nginx/templates/` was renamed to `infra/nginx/templates-standalone/`. The web image carries both template sets, and `NGINX_ENVSUBST_TEMPLATE_DIR` selects one.
+- **Isolation on a shared server:**
+  - every service now has `cpus`/`mem_limit` caps (about 5 GB of RAM in total);
+  - the private network has a pinned subnet (`CCS_SUBNET`, default `172.30.50.0/24`);
+  - all images carry the label `com.canadacastingstudio.project=ccs`.
+- `deploy.sh`:
+  - requires `COMPOSE_PROFILES`;
+  - health-checks `127.0.0.1:${CCS_HTTP_PORT}` in shared mode;
+  - requires the certificates only in standalone mode;
+  - prunes only images labelled `ccs`. Previously it ran a global `docker image prune`, which could remove other projects' unused images.
+- Docs:
+  - `11` has a new "Edge modes" section, files table and cheat-sheet.
+  - `12` has a new §1A for the shared Hostinger server (read-only checks first) and a host Nginx step in §7.
+  - `02`, `03`, `09`, STATUS and README are updated.
+  - D-27 (shared mode) and D-28 (Hostinger chosen, database outside Canada) were added.
+  - `CLAUDE.md` has a shared-server safety rule.
+
+**Verified:**
+- `docker compose config`:
+  - `shared` resolves the 11 core services, publishing only `127.0.0.1:18080`, with caps and the subnet;
+  - `standalone` resolves `nginx` on 80/443.
+- The web image was built. Both templates pass `nginx -t`.
+- The shared web container served `/healthz`, the SPA and `/api` on `127.0.0.1:18080` (proxying to the running gateway), with HSTS and the CSP.
+- `host-site.conf.template` passes `nginx -t` on `nginx:1.24-alpine` with dummy certificates.
+- `deploy.sh` mode detection: a missing profile is refused; shared mode uses 18080 or `CCS_HTTP_PORT`; standalone requires the certificates.
+- `gen-prod-env.mjs` writes `COMPOSE_PROFILES=shared`.
+- Nothing was run on the server.
+
+---
+
 ## 2026-09-28: Go-live tooling and easier CI/CD
 
 **Why:** the owner asked what external keys are needed (S3, Stripe and others), for help setting them up, and for easy CI/CD deployment.

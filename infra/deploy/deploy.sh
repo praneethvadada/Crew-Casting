@@ -4,11 +4,28 @@
 #   ./deploy.sh rollback         go back to the previously deployed version
 # Pulls images, restarts changed containers (migrations run on start), waits for
 # /healthz and automatically rolls back if the new version is not healthy.
+#
+# Only ever touches this project's containers and images (compose project "ccs",
+# images labelled com.canadacastingstudio.project=ccs) — safe on a shared server.
 set -eu
 cd "$(dirname "$0")"
 
 [ -f .env ] || { echo "Missing /opt/ccs/.env (copy .env.production.example)"; exit 1; }
-[ -f certs/origin.pem ] && [ -f certs/origin.key ] || { echo "Missing certs/origin.pem / certs/origin.key (Cloudflare origin certificate)"; exit 1; }
+
+env_value() { sed -n "s/^$1=//p" .env | tail -n 1; }
+
+# Edge mode must be stated explicitly — guessing wrong on a shared server would
+# try to take ports 80/443 from the server's own Nginx.
+#   standalone  our Nginx on 80/443 (server used only for this platform)
+#   shared      127.0.0.1:CCS_HTTP_PORT behind the server's own Nginx
+[ -n "$(env_value COMPOSE_PROFILES)" ] || { echo "Set COMPOSE_PROFILES=shared or COMPOSE_PROFILES=standalone in .env"; exit 1; }
+case ",$(env_value COMPOSE_PROFILES)," in
+  *,shared,*)
+    HEALTH_URL="http://127.0.0.1:$(env_value CCS_HTTP_PORT | grep . || echo 18080)/healthz" ;;
+  *)
+    HEALTH_URL="http://127.0.0.1/healthz"
+    [ -f certs/origin.pem ] && [ -f certs/origin.key ] || { echo "Missing certs/origin.pem / certs/origin.key (Cloudflare origin certificate)"; exit 1; } ;;
+esac
 
 CURRENT="$(cat .deployed-tag 2>/dev/null || true)"
 PREVIOUS="$(cat .previous-tag 2>/dev/null || true)"
@@ -25,7 +42,7 @@ set_tag() {
 healthy() {
   i=0
   while [ $i -lt 40 ]; do
-    if curl -fsS -m 5 http://127.0.0.1/healthz >/dev/null 2>&1; then return 0; fi
+    if curl -fsS -m 5 "$HEALTH_URL" >/dev/null 2>&1; then return 0; fi
     i=$((i + 1)); sleep 5
   done
   return 1
@@ -44,7 +61,8 @@ if healthy; then
     [ -n "$CURRENT" ] && echo "$CURRENT" > .previous-tag
     echo "$TAG" > .deployed-tag
   fi
-  docker image prune -f >/dev/null
+  # Remove only our own unused images; never anything belonging to other projects.
+  docker image prune -f --filter "label=com.canadacastingstudio.project=ccs" >/dev/null
   echo "==> $TAG is live and healthy"
 else
   echo "!! $TAG failed its health check"
