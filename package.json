@@ -1,0 +1,30 @@
+{
+  "name": "canada-casting-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Canada Casting Studio Inc. — casting & crew registration platform",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "keys": "node infra/scripts/gen-keys.mjs",
+    "infra:up": "docker compose -f docker-compose.dev.yml up -d",
+    "infra:down": "docker compose -f docker-compose.dev.yml down",
+    "build": "npm run build -w @ccs/shared && npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "node infra/scripts/dev.mjs",
+    "migrate": "npm run migrate --workspaces --if-present",
+    "seed": "node infra/scripts/seed.mjs"
+  },
+  "allowScripts": {
+    "msgpackr-extract": false,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true
+  }
+}

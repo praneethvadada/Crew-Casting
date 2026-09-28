@@ -1,0 +1,78 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Canada Casting Studio — design tokens (v3, "Pearl Cinema")
+   Pearl White + Warm Ivory · Champagne Gold as a refined accent · restrained
+   Muted Burgundy · Warm Taupe. Bright throughout — there is no dark theme.
+   Type: DM Serif Display (editorial headings) + Manrope (interface & body).
+   ────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* Foundation (brief palette) */
+  --pearl: #fcfbf7;          /* primary background */
+  --ivory: #f6f0e5;          /* warm ivory — alternate sections, sidebars, table heads */
+  --sand: #ece3d3;           /* image placeholders, skeletons */
+  --white: #ffffff;
+  --cream: var(--ivory);     /* legacy alias */
+
+  /* Brand */
+  --gold: #c89b3c;           /* Champagne Gold — rules, marks, primary buttons */
+  --gold-soft: #d6b66a;      /* Soft Gold — hover, highlights */
+  --gold-deep: #8c6a22;      /* gold for small TEXT (the brief gold is below AA contrast for text) */
+  --gold-light: var(--gold-soft);
+  --gold-wash: #faf4e6;
+
+  /* Accent — used sparingly: emphasis, selected states, key moments */
+  --burgundy: #7a3540;
+  --burgundy-wash: #f5e9ea;
+  --oxblood: var(--burgundy); /* legacy alias */
+
+  /* Neutral */
+  --taupe: #81796d;          /* Warm Taupe — borders, icons, large secondary text */
+  --ink: #2a2520;            /* warm near-black for text only (never a background) */
+  --ink-2: #4d463e;
+  --ink-3: #6b6358;          /* muted text, AA on pearl */
+
+  /* Lines */
+  --line: #e7dfd1;
+  --line-strong: #d3c7b3;
+
+  /* Status */
+  --ok: #2f6b4a; --ok-bg: #e7f1ea;
+  --warn: #8a5a0b; --warn-bg: #f8eed7;
+  --danger: #a3342a; --danger-bg: #f8e6e2;
+  --info: #2c577f; --info-bg: #e5edf5;
+
+  --font-display: 'DM Serif Display', 'Iowan Old Style', Georgia, serif;
+  --font-caps: var(--font-display);
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Restrained corners and shadows: structure comes from rules and space. */
+  --r-sm: 2px;
+  --r: 4px;
+  --r-lg: 6px;
+  --shadow-soft: 0 1px 2px rgba(42, 37, 32, 0.05);
+  --shadow-lift: 0 18px 44px -22px rgba(42, 37, 32, 0.28);
+  --shadow-photo: none;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --ease-cut: cubic-bezier(0.77, 0, 0.18, 1);
+
+  --gutter: clamp(20px, 4.5vw, 72px);
+  --maxw: 1380px;
+  --header-h: 84px;
+
+  /* Contextual */
+  --bg: var(--pearl);
+  --surface: var(--white);
+  --surface-2: var(--ivory);
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --text-muted: var(--ink-3);
+  --border: var(--line);
+  --border-strong: var(--line-strong);
+  --accent-text: var(--gold-deep);
+  --focus: var(--gold);
+  --input-bg: var(--white);
+
+  color-scheme: light;
+}
+
+/* Legacy class names kept so older markup stays bright. */
+.theme-dark, .theme-paper { }

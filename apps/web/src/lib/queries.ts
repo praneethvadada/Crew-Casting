@@ -1,0 +1,32 @@
+import { useQuery } from '@tanstack/react-query';
+import type { FormSnapshot } from '@ccs/shared/form-engine';
+import { get } from './api';
+import type { Asset } from './upload';
+
+export interface Profile {
+  userId: string; email: string; firstName: string; lastName: string; displayName: string | null; dateOfBirth: string | null; gender: string | null;
+  phone: string | null; city: string | null; province: string | null; country: string | null; headshotAssetId: string | null;
+  data: Record<string, unknown>; completion: number; completedAt: string | null; emailVerified: boolean;
+}
+export interface Role {
+  id: string; slug: string; name: string; tagline: string; description: string; coverImageUrl: string; currency: string; feeCents: number;
+  renewalFeeCents: number | null; taxRateBps: number; taxLabel: string | null; validityValue: number; validityUnit: string; validityLabel: string;
+  requiresVerification: boolean; requirements: string[]; expiringSoonDays: number;
+  quote: { subtotalCents: number; discountCents: number; taxCents: number; totalCents: number };
+  renewalQuote: { subtotalCents: number; discountCents: number; taxCents: number; totalCents: number };
+  myRegistration?: { id: string; status: string; expiresAt: string | null } | null;
+  status?: string; formId?: string | null;
+}
+export interface Registration {
+  id: string; roleId: string; status: string; storedStatus: string; data: Record<string, unknown>; completion: number; submittedAt: string | null;
+  currency: string | null; totalCents: number | null; validityValue: number | null; validityUnit: string | null; validityLabel: string | null;
+  paidAt: string | null; startedAt: string | null; activatedAt: string | null; expiresAt: string | null; currentPaymentId: string | null;
+  verificationNote: string | null; createdAt: string; role: Role;
+}
+
+export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: () => get<{ profile: Profile; form: FormSnapshot | null }>('/accounts/me/profile') });
+export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => get<{ roles: Role[] }>('/hiring/roles') });
+export const useMyRegistrations = () => useQuery({ queryKey: ['my-registrations'], queryFn: () => get<{ registrations: Registration[] }>('/hiring/me/registrations') });
+export const useNotifications = () => useQuery({ queryKey: ['notifications'], queryFn: () => get<{ items: any[]; unread: number }>('/accounts/me/notifications'), refetchInterval: 60_000 });
+export const useThreads = () => useQuery({ queryKey: ['threads'], queryFn: () => get<{ items: any[]; unread: number }>('/hiring/me/threads'), refetchInterval: 60_000 });
+export const useAsset = (id?: string | null) => useQuery({ queryKey: ['asset', id], enabled: !!id, queryFn: () => get<{ asset: Asset }>(`/media/assets/${id}`), staleTime: 5 * 60_000 });

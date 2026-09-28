@@ -1,0 +1,207 @@
+# API Reference
+
+All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. The gateway strips the `/api/v1/<service>` prefix before proxying.
+
+| Prefix | Service |
+|---|---|
+| `/api/v1/auth` | auth-service |
+| `/api/v1/accounts` | account-service |
+| `/api/v1/hiring` | hiring-service |
+| `/api/v1/payments` | payment-service |
+| `/api/v1/media` | media-service |
+
+**Access levels used below:**
+
+| Level | Meaning |
+|---|---|
+| **Public** | No token (listed in `PUBLIC` in `services/api-gateway/src/policy.ts`) |
+| **User** | Any signed-in user (`Authorization: Bearer <token>`) |
+| **Admin** | `admin` or `super_admin` |
+| **Staff** | Admin, or a `casting` professional (gateway allows casting on `hiring/admin/{talent,requirements,threads,applications}`) |
+| **Super** | `super_admin` only |
+| **Internal** | Service-to-service only; the gateway returns 404 |
+
+- **Errors** always come back as `{ "error": { "code", "message", "details"?, "requestId" } }`. The codes are `BAD_REQUEST 400`, `UNAUTHENTICATED 401`, `PAYMENT_REQUIRED 402`, `FORBIDDEN 403`, `NOT_FOUND 404`, `CONFLICT 409`, `VALIDATION_FAILED 422`, `UNPROCESSABLE 422`, `RATE_LIMITED 429`, `INTERNAL 500` and `UPSTREAM_UNAVAILABLE 503`.
+- **Pagination** uses `?page=1&pageSize=25` (at most 100).
+
+---
+
+## Auth: `/api/v1/auth`
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/signup` | Public (5/min) | `{ email, password, firstName, lastName, consents[{documentType, documentVersion}] }`. Consents must match the current published required documents. Returns `{ accessToken, user }` and sets the refresh cookie. Sends the OTP email. |
+| POST | `/login` | Public (10/min) | `{ email, password }`. After 5 failures the account locks for 15 minutes. |
+| POST | `/refresh` | Public (cookie) | Rotates the refresh token. Reuse of an old token revokes the whole family. |
+| POST | `/logout` | Public (cookie) | Revokes the session family and clears the cookie |
+| POST | `/password/forgot` | Public (5/min) | Always returns 200. Emails a reset link valid for 30 minutes. |
+| POST | `/password/reset` | Public | `{ token, password }`. Revokes all sessions. |
+| GET | `/.well-known/jwks.json` | Public | ES256 public key (JWK) |
+| GET | `/me` | User | Current user |
+| POST | `/verify-email/request` | User (5/min) | Resend the OTP (60 s cooldown) |
+| POST | `/verify-email/confirm` | User | `{ code }`. Returns a new access token with `ev: true`. |
+| POST | `/password/change` | User | Change password |
+| GET | `/sessions` | User | Active sessions |
+| POST | `/sessions/revoke-all` | User | Sign out everywhere |
+| GET | `/admin/users` | Admin | Search and paginate users |
+| GET | `/admin/users/:id` | Admin | User, plus the last 50 audit events about them |
+| PATCH | `/admin/users/:id` | Admin (role: Super) | `{ status?, role? }`. You can't change yourself. Suspending a user revokes their sessions. |
+| POST | `/admin/users` | Admin (creating an admin: Super) | Create staff `{ email, firstName, lastName, role: casting\|admin, password }` |
+| POST | `/admin/users/lookup` | Admin | `{ ids[] }` → names (used by the audit log view) |
+| GET | `/admin/stats` | Admin | User counts, failed logins in the last 24 h, signups by day (30 days) |
+| GET | `/admin/audit` | Admin | Auth audit log (paginated) |
+| POST | `/internal/users/batch` | Internal | `{ ids[] }` → users |
+| GET | `/internal/users/:id` | Internal | User |
+
+## Account: `/api/v1/accounts`
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/legal` | Public | Current published legal documents (type, version, title) |
+| GET | `/legal/:type` | Public | Full text of the current version |
+| GET | `/me/profile` | User | `{ profile, form }`: the Master Profile plus the published master form snapshot |
+| PUT | `/me/profile` | User | `{ data, stepKey? }`. Partial save that returns `{ profile, errors }` and recomputes completion. |
+| POST | `/me/profile/submit` | User | Full validation. Sets completion to 100 and `completed_at`, and emits `ProfileCompleted`. |
+| GET / POST | `/me/consents` | User | List, or record consent to a document version |
+| POST | `/me/consents/:id/withdraw` | User | Withdraw consent |
+| GET | `/me/notifications` | User | In-app notifications |
+| POST | `/me/notifications/:id/read`, `/me/notifications/read-all` | User | Mark as read |
+| GET / PUT | `/me/notification-preferences` | User | Email preferences (opportunities / messages / registration) |
+| GET / POST | `/me/data-requests` | User | Privacy requests (`access`, `export`, `correction`, `deletion`); due in 30 days |
+| GET | `/me/data-export` | User | Self-service JSON export of account-service data |
+| GET | `/admin/profiles/:userId` | Admin | Profile, form and consents (the view is audited) |
+| GET | `/admin/stats` | Admin | Profile completion stats, open privacy requests |
+| GET / POST | `/admin/legal` | Admin | List or create legal document versions |
+| POST | `/admin/legal/:id/publish` | Admin | Publish a version (retires the previous one of that type) |
+| GET | `/admin/data-requests` | Admin | Privacy request queue |
+| PATCH | `/admin/data-requests/:id` | Admin | `{ status: in_progress\|completed\|rejected, resolution? }` |
+| POST | `/admin/notifications/broadcast` | Admin | `{ userIds?, title, body, link?, email }`. Goes to all profiles when `userIds` is omitted. |
+| GET | `/admin/audit` | Admin | Account audit log (latest 200) |
+| GET | `/internal/legal/current` | Internal | Current versions, used by signup |
+| POST | `/internal/profiles/batch` | Internal | `{ userIds[], viewer: owner\|admin\|casting }` → profile summaries (with contact details removed for casting) plus the master form |
+
+## Hiring: `/api/v1/hiring`
+
+### Public catalogue
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/roles` | Public | Published, public roles, with price quote and validity |
+| GET | `/roles/:slug` | Public | Role detail |
+| GET | `/roles/:slug/requirements` | Public | Requirements, plus the media list derived from the role form |
+| GET | `/forms/master` | Public | Published Master Profile form |
+| GET | `/settings/public` | Public | Support email, visibility notice, `allowNewRegistrations` |
+| GET | `/opportunities/featured` | Public | Up to 6 open casting calls (headline fields only) |
+
+### Talent
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/me/registrations` | User | My registrations (with the effective status) |
+| POST | `/me/registrations` | User | `{ roleId }`. Starts a draft, or returns the existing one. **Returns 422 `profile_incomplete` if the Master Profile is under 100%.** |
+| GET | `/me/registrations/:id` | User | Registration, form snapshot, history, paid periods |
+| PUT | `/me/registrations/:id` | User | `{ data, stepKey? }`. Partial save with validation (`$role` context). |
+| POST | `/me/registrations/:id/submit` | User | Full validation, then moves to `form_completed` |
+| POST | `/me/registrations/:id/checkout` | User, verified email | Creates the payment for the current price (initial or renewal) → `{ payment: { checkoutUrl }, quote }` |
+| POST | `/me/registrations/:id/activate-free` | User, verified email | For fee-0 roles only |
+| POST | `/me/registrations/:id/cancel` | User | Allowed only from draft, form_completed or payment_pending |
+| GET | `/me/casting-profile` | User | My profile as casting sees it (preview) |
+| GET | `/opportunities` | User | Open casting calls; eligible ones first; includes my application status |
+| GET | `/opportunities/:id` | User | Detail, eligibility, my application |
+| POST | `/opportunities/:id/apply` | User | `{ note? }`. Requires an active registration for the call's role. |
+| POST | `/opportunities/:id/withdraw` | User | Withdraw my submission |
+| GET / POST | `/me/threads` | User | My message threads; start a support thread |
+| GET | `/me/threads/:id` | User | Thread with its messages (marks it read) |
+| POST | `/me/threads/:id/messages` | User | Reply |
+
+### Admin: forms (see [06-form-engine.md](06-form-engine.md))
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/admin/field-types` | Admin | Field type catalogue |
+| GET / POST | `/admin/forms` | Admin | List or create forms |
+| GET / PATCH / DELETE | `/admin/forms/:id` | Admin | Form tree (all versions, draft structure); rename; archive (refused while attached to a non-archived role) |
+| POST / DELETE | `/admin/forms/:id/draft` | Admin | Create a draft (a copy of the published version), or discard it |
+| GET | `/admin/forms/:id/preview` | Admin | Draft snapshot for the preview |
+| GET | `/admin/form-versions/:versionId` | Admin | Snapshot of any version |
+| POST | `/admin/forms/:id/publish` | Admin | `{ notes? }`. Lints, freezes the snapshot, archives the previous published version. |
+| POST | `/admin/forms/:id/unpublish` | Admin | Archive the published version |
+| POST | `/admin/form-versions/:versionId/restore` | Admin | Replace the draft with a copy of that version |
+| POST | `/admin/forms/:id/steps` | Admin | Add step |
+| PATCH / DELETE | `/admin/steps/:id` | Admin | Edit or delete step |
+| POST | `/admin/steps/:id/duplicate` | Admin | Duplicate step |
+| PUT | `/admin/forms/:id/steps/order` | Admin | `{ ids[] }` |
+| POST | `/admin/steps/:id/sections` | Admin | Add section |
+| PATCH / DELETE | `/admin/sections/:id` | Admin | Edit (including conditions) or delete section |
+| POST | `/admin/sections/:id/duplicate` | Admin | Duplicate section |
+| PUT | `/admin/steps/:id/sections/order` | Admin | `{ ids[] }` |
+| POST | `/admin/sections/:id/fields` | Admin | Add field |
+| PATCH / DELETE | `/admin/fields/:id` | Admin | Edit field (`sectionId` moves it to another section) or delete |
+| POST | `/admin/fields/:id/duplicate` | Admin | Duplicate field |
+| PUT | `/admin/sections/:id/fields/order` | Admin | `{ ids[] }` |
+
+All step, section and field mutations require the target to belong to a **draft** version; otherwise they return 409.
+
+### Admin: roles
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET / POST | `/admin/roles` | Admin | List (all statuses) or create |
+| GET / PATCH | `/admin/roles/:id` | Admin | Detail or update (name, slug, copy, cover image, requirements, form, pricing, tax, discount, validity, expiring window, verification) |
+| POST | `/admin/roles/:id/publish` · `/unpublish` · `/archive` | Admin | Status changes. Publishing requires an attached, published form. Roles are archived, never deleted. |
+| PUT | `/admin/roles/order` | Admin | `{ ids[] }` sets the display order |
+
+### Admin: registrations, casting, messages, settings
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/admin/registrations` | Admin | Filter by `status` (including `expiring_soon`), `roleId`, `userId` |
+| GET | `/admin/registrations/:id` | Admin | Detail with form, history and periods (the view is audited) |
+| POST | `/admin/registrations/:id/verify` | Admin | `{ approve, note? }`. Approve activates; returning it sends it back to `form_completed` and notifies the talent. |
+| POST | `/admin/registrations/:id/status` | Admin | `{ status: cancelled\|active\|expired, note, expiresAt? }`. Manual override. |
+| GET | `/admin/talent` | Staff | Search people with an active registration: `q`, `roleId`, `city`, `province`, `gender`, `ageMin`, `ageMax` |
+| GET | `/admin/talent/:userId` | Staff | Composed casting profile (projected for the viewer) |
+| GET / POST | `/admin/requirements` | Staff | Casting calls |
+| GET / PATCH | `/admin/requirements/:id` | Staff | Detail (with applications) or update |
+| POST | `/admin/requirements/:id/status` | Staff | `draft\|open\|closed\|archived`. Opening notifies matching active talent. |
+| GET | `/admin/requirements/:id/matches` | Staff | Suggested matches scored on age, gender, location and skills |
+| PATCH | `/admin/applications/:id` | Staff | `submitted\|shortlisted\|declined` |
+| GET / POST | `/admin/threads` | Staff | Inbox; start a thread with a talent |
+| GET | `/admin/threads/:id` | Staff | Thread |
+| POST | `/admin/threads/:id/messages` · `/close` | Staff | Reply or close |
+| GET | `/admin/stats` | Admin | Registrations by status and role, expiring counts, 30-day series |
+| GET / PUT | `/admin/settings` | Admin | Platform settings (key/value) |
+| GET | `/admin/audit` | Admin | Hiring audit log |
+| GET | `/internal/forms/master` | Internal | Master form, for account-service |
+
+## Payments: `/api/v1/payments`
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/webhooks/:provider` | Public (signature-verified) | Raw body. The provider signature is checked, and each event is processed once (`webhook_events`). |
+| GET | `/me/payments` | User | My payments |
+| GET | `/me/payments/:id` | User | Status (also reconciles with the provider) |
+| GET | `/me/payments/:id/receipt` | User | Receipt data |
+| GET | `/mock/sessions/:ref` | User | **Mock provider only, never in production:** the test checkout session |
+| POST | `/mock/sessions/:ref/complete` | User | `{ outcome: succeeded\|failed }`. Simulates the provider and its webhook. |
+| GET | `/admin/payments` | Admin | Filterable list |
+| GET | `/admin/payments/stats` | Admin | Net revenue, refunds and tax per currency; counts by status; net by role; 30-day revenue series |
+| GET | `/admin/payments/:id` | Admin | Detail with the event log and refunds |
+| POST | `/admin/payments/:id/reconcile` | Admin | Re-check with the provider |
+| POST | `/admin/payments/:id/refund` | Admin | `{ amountCents?, reason }`. Full refund when the amount is omitted. |
+| GET | `/admin/audit` | Admin | Payment audit log |
+| POST | `/internal/payments` | Internal | Create a payment and checkout (called by hiring). Amounts must add up. Reuses an open checkout from the last hour for the same registration and amount. |
+
+## Media: `/api/v1/media`
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/uploads` | User (60/min) | `{ filename, mimeType, sizeBytes, context, registrationId?, fieldKey?, classification?, label? }` → `{ asset, upload: { method: PUT, url, headers } }`. `role` and `requirement` contexts are admin-only. |
+| POST | `/uploads/:id/complete` | Owner | Checks the object size in S3, then queues processing |
+| GET | `/me/assets` | User | My library (filters: `context`, `registrationId`, `category`, `fieldKey`) and usage |
+| POST | `/assets/batch` | User | `{ ids[] }` → signed metadata for the assets I may view |
+| GET / PATCH / DELETE | `/assets/:id` | Owner (admins may view and delete) | Signed URLs and variants; label/order; soft delete + S3 purge |
+| POST | `/assets/reorder` | User | `{ ids[] }` |
+| GET | `/assets/:id/hls/master.m3u8` | Viewer | HLS master playlist |
+| GET | `/assets/:id/hls/:rendition/index.m3u8` | Viewer | Rendition playlist with its segments rewritten to presigned URLs |
+| GET | `/public/assets/:id?variant=` | Public | Role and casting-call images only → 302 to a presigned URL |
+| GET | `/admin/assets` | Admin | Moderation queue |
+| POST | `/admin/assets/:id/moderate` | Admin | `{ action: approve\|reject\|unapprove, note? }` |
+| GET | `/admin/stats` · `/admin/audit` | Admin | Storage stats; media audit log |
+| POST | `/internal/assets/lookup` | Internal | Metadata used for form validation (owner, category, mime, size, status) |
+| POST | `/internal/assets/resolve` | Internal | `{ ids, audience, requesterId, ownerId? }` → signed assets filtered for that audience |

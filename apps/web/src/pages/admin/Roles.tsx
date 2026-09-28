@@ -1,0 +1,60 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router';
+import { Icon } from '../../components/Icon';
+import { Photo, Status, useToast } from '../../components/ui';
+import { get, post, put } from '../../lib/api';
+import { money, validity } from '../../lib/format';
+import { photo } from '../../lib/photos';
+import { AdminPage } from './kit';
+
+export default function Roles() {
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { data, isLoading } = useQuery({ queryKey: ['a-roles'], queryFn: () => get<{ roles: any[] }>('/hiring/admin/roles') });
+  const roles = data?.roles ?? [];
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['a-roles'] }); qc.invalidateQueries({ queryKey: ['roles'] }); };
+  async function move(i: number, dir: -1 | 1) {
+    const ids = roles.map((r) => r.id);
+    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
+    await put('/hiring/admin/roles/order', { ids });
+    refresh();
+  }
+  async function toggle(r: any) {
+    try {
+      await post(`/hiring/admin/roles/${r.id}/${r.status === 'published' ? 'unpublish' : 'publish'}`);
+      toast(r.status === 'published' ? `${r.name} unpublished — hidden from users` : `${r.name} published — visible to users`);
+      refresh();
+    } catch (e) { toast((e as Error).message, 'error'); }
+  }
+  return (
+    <AdminPage title="Casting roles" intro="Each role is a separate registration users can buy. Its price, validity, requirements and form are all configured here."
+      actions={<Link to="/admin/roles/new" className="btn btn-gold"><Icon name="plus" size={18} /> New role</Link>}>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th style={{ width: 90 }}>Order</th><th>Role</th><th>Status</th><th>Price</th><th>Validity</th><th>Registration form</th><th>Active</th><th /></tr></thead>
+          <tbody>
+            {isLoading && <tr><td colSpan={8} className="muted">Loading…</td></tr>}
+            {roles.map((r, i) => (
+              <tr key={r.id} className="clickable" onClick={() => nav(`/admin/roles/${r.id}`)}>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <div className="row gap-4">
+                    <button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up" style={{ transform: 'rotate(180deg)' }}><Icon name="chevronDown" size={16} stroke={2} /></button>
+                    <button className="icon-btn" disabled={i === roles.length - 1} onClick={() => move(i, 1)} aria-label="Move down"><Icon name="chevronDown" size={16} stroke={2} /></button>
+                  </div>
+                </td>
+                <td><span className="role-cell"><Photo className="ph" src={photo(r.coverImageUrl, 200)} alt="" /><span><strong>{r.name}</strong><span className="sub">/{r.slug}</span></span></span></td>
+                <td><Status status={r.status} label={r.status === 'draft' ? 'Unpublished' : undefined} /></td>
+                <td className="num" style={{ whiteSpace: 'nowrap' }}><strong>{money(r.feeCents, r.currency)} {r.currency}</strong><span className="sub">{r.taxRateBps ? `+ ${r.taxRateBps / 100}% ${r.taxLabel ?? 'tax'}` : 'No tax'}</span></td>
+                <td style={{ whiteSpace: 'nowrap' }}>{validity(r.validityValue, r.validityUnit)}</td>
+                <td>{r.formName ? <>{r.formName}{!r.formPublished && <span className="sub" style={{ color: 'var(--danger)' }}>Not published</span>}</> : <span style={{ color: 'var(--danger)' }}>None assigned</span>}</td>
+                <td className="num">{r.activeCount}<span className="sub">{r.registrationCount} total</span></td>
+                <td onClick={(e) => e.stopPropagation()}><button className="btn btn-outline btn-xs" onClick={() => toggle(r)}>{r.status === 'published' ? 'Unpublish' : 'Publish'}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </AdminPage>
+  );
+}

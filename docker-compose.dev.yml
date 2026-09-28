@@ -1,0 +1,51 @@
+# Local development infrastructure only. Application services run on the host
+# with `npm run dev` (hot reload). For the full containerized stack, use
+# docker-compose.yml.
+name: ccs-dev
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ccs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ccs}"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redisdata:/data]
+
+  # S3-compatible object storage for local development (SeaweedFS).
+  # Staging/production use real AWS S3 — only the S3_* env vars change.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /tmp/s3.json <<JSON
+        {"identities":[{"name":"ccs","credentials":[{"accessKey":"$${S3_KEY}","secretKey":"$${S3_SECRET}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        JSON
+        exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=0 -s3 -s3.port=8333 -s3.config=/tmp/s3.json -s3.allowedOrigins="$${ALLOWED_ORIGINS}"
+    environment:
+      S3_KEY: ${S3_ACCESS_KEY_ID}
+      S3_SECRET: ${S3_SECRET_ACCESS_KEY}
+      ALLOWED_ORIGINS: ${PUBLIC_WEB_URL:-http://localhost:5173}
+    ports: ["127.0.0.1:9000:8333"]
+    volumes: [s3data:/data]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:

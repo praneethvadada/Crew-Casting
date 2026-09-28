@@ -1,0 +1,63 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 17px; line-height: 1.65; overflow-x: hidden; font-variant-numeric: lining-nums; font-synthesis-weight: none; }
+img, video { max-width: 100%; display: block; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+::selection { background: var(--gold-soft); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; }
+p { margin: 0; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
+.grain { }
+
+/* ── Typography ─────────────────────────────────────────────────────────── */
+/* Section label: sentence case with a short gold rule — no tiny capitals. */
+.eyebrow { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--accent-text); }
+.eyebrow::before { content: ''; width: 28px; height: 1.5px; background: var(--gold); flex: none; }
+.eyebrow.plain::before { display: none; }
+.display-xl { font-family: var(--font-display); font-weight: 400; font-size: clamp(50px, 6.6vw, 104px); line-height: 1; letter-spacing: -0.015em; }
+.display-l { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 4.6vw, 68px); line-height: 1.05; letter-spacing: -0.01em; }
+.display-m { font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 3.2vw, 46px); line-height: 1.1; letter-spacing: -0.005em; }
+.display-s { font-family: var(--font-display); font-weight: 400; font-size: clamp(26px, 2.2vw, 31px); line-height: 1.18; }
+.title { font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1.22; }
+.italic { font-style: italic; }
+.lede { font-size: clamp(18px, 1.4vw, 21px); line-height: 1.6; color: var(--text-2); max-width: 62ch; }
+.muted { color: var(--text-muted); }
+.small { font-size: 15.5px; }
+.xsmall { font-size: 14px; }
+.num { font-variant-numeric: tabular-nums lining-nums; }
+.gold-text { color: var(--gold-deep); }
+.accent { color: var(--burgundy); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 14px; letter-spacing: 0.02em; }
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+.container { width: 100%; max-width: var(--maxw); margin: 0 auto; padding-inline: var(--gutter); }
+.container-narrow { width: 100%; max-width: 960px; margin: 0 auto; padding-inline: var(--gutter); }
+.stack { display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; }
+.wrap { flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.gap-4 { gap: 4px; } .gap-8 { gap: 8px; } .gap-12 { gap: 12px; } .gap-16 { gap: 16px; } .gap-24 { gap: 24px; } .gap-32 { gap: 32px; } .gap-40 { gap: 40px; } .gap-48 { gap: 48px; }
+.grow { flex: 1; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+@media (max-width: 760px) { .hide-mobile { display: none !important; } }
+.show-mobile { display: none !important; } @media (max-width: 760px) { .show-mobile { display: revert !important; } }
+
+/* ── Motion: restrained focus pulls, film cuts, reveals ─────────────────── */
+@keyframes focusIn { from { opacity: 0; filter: blur(12px); transform: scale(1.025); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes filmCut { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.12) translate3d(-1%, -1%, 0); } }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+.reveal { opacity: 0; }
+.reveal.in { animation: riseIn 0.9s var(--ease) both; }
+.reveal-focus.in { animation: focusIn 1.1s var(--ease) both; }
+.reveal-cut.in { animation: filmCut 1s var(--ease-cut) both; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  .reveal { opacity: 1; }
+}
