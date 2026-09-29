@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-09-29: Admin avatar initials centred
+
+**Why:** the owner noticed the "SA" initials in the admin header avatar were not aligned: they were shifted to the top left and grey.
+
+**Cause:** in `admin.css`, the text rule `.person span { display: block; color: …; white-space: nowrap }` also matched the avatar, because the avatar is a `<span>`. It overrode the avatar's `display: grid; place-items: center` and its gold colour.
+
+**Changed:** `.person .avatar` now restores `display: grid`, `place-items: center`, `line-height: 1`, the gold colour and normal wrapping. This affects the admin header and the other `.person` blocks.
+
+**Verified:** in the browser, on the local admin dashboard, the avatar is 40×40 with `display: grid`, the text colour is gold-deep, and the initials' centre is offset 0.0px horizontally and 0.0px vertically from the circle's centre.
+
+---
+
 ## 2026-09-29: Form builder makes unpublished drafts obvious
 
 **Why:** the owner added "Testing Field" to the Master Profile form, but it did not appear on the talent's form.

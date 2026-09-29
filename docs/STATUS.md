@@ -12,6 +12,7 @@
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
 | Form builder "draft not live" notice (2026-09-29) | ✅ checked in the browser |
+| Admin avatar initials centred (2026-09-29) | ✅ measured in the browser |
 | Footer re-aligned (2026-09-29) | ✅ checked in the browser at 1440px and 375px |
 | Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
 | Browser QA: payment, activation, messages and admin screens on mobile | ⏳ not yet |

@@ -12,7 +12,8 @@
 .a-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .a-grid.cols-2, .a-grid.cols-3 { grid-template-columns: 1fr; } }
 .person { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.person .avatar { width: 40px; height: 40px; font-size: 17px; }
+/* The avatar is a <span>; restore its own centring and colour over the `.person span` text rule below. */
+.person .avatar { display: grid; place-items: center; width: 40px; height: 40px; font-size: 17px; line-height: 1; color: var(--gold-deep); white-space: normal; }
 .person strong { display: block; font-weight: 700; }
 .person span { display: block; font-size: 14.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .role-cell { display: flex; align-items: center; gap: 14px; }
