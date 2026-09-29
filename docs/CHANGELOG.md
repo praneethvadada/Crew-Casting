@@ -4,6 +4,40 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-09-29: Admin replacement tool, and a cleaner footer
+
+**Why:** the owner asked to change the admin sign-in (and remove the old one), and for the footer to look better and line up.
+
+**Added:**
+- `services/auth-service/src/set-admin.ts` (`node dist/set-admin.js`). It reads `NEW_ADMIN_EMAIL` and `NEW_ADMIN_PASSWORD` from the environment, then:
+  - validates them with the normal rules;
+  - upserts an active, verified `super_admin` and signs that account out everywhere;
+  - deactivates and signs out every other `super_admin` (nothing is deleted);
+  - audits `admin.credentials_set`.
+- `preview.sh admin <email>`: asks for the password twice without echoing it, and runs the tool. It then updates `.env.preview` to the new email and removes the stored generated password. `info` no longer shows a password after that.
+- `services/auth-service/src/policy.ts`: the password and email rules, now shared by the routes and the tool (moved out of `routes.ts`, unchanged).
+
+**Changed:**
+- **Footer** (`SiteChrome.tsx`, `layout.css`):
+  - Logo 150 → 96px, linked home. The statement is now 22px (was up to 34px, over four lines).
+  - All columns top-aligned on one grid; link columns are `<nav>` elements with labels.
+  - Headings and links are 17px (links were 16px, below the design minimum).
+  - The duplicate "Search talent" link was removed (it went to the same email as "Find talent for a production").
+  - Responsive: 3 columns below 960px, 2 below 600px.
+- `docs/10-frontend.md`: the stale "footer uses .theme-dark" note was corrected.
+
+**Verified:**
+- The tool was tested on a throwaway database:
+  - `Admin123@` is rejected ("Password must be at least 10 characters", 9 characters);
+  - a valid password created the new admin and deactivated the old one;
+  - the audit entry was written, and the test database was dropped.
+- The auth typecheck passes.
+- **Browser:**
+  - at 1440px, the logo and the three headings start on the same line (identical top), the statement is 22px, links are 17px, and the footer is 420px tall;
+  - at 375px, the footer lays out in 2 columns with no horizontal overflow.
+
+---
+
 ## 2026-09-29: Public preview on the server's IP and a port (test data only)
 
 **Why:** the owner wants to see the platform on the VPS now, at `http://<server-ip>:<port>`, before the domain, AWS and Stripe are set up. They accepted in writing that it runs over plain HTTP with test data only.

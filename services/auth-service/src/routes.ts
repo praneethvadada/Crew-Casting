@@ -7,6 +7,7 @@ import {
   requireRole, unauthenticated, withTx, type Db, type EventBus, type Redis, type ServiceClient,
 } from '@ccs/shared';
 import { config, cookieSecure } from './config.js';
+import { email, password } from './policy.js';
 import { issueRefreshToken, jwks, otpCode, opaqueToken, revokeAllForUser, sha256, signAccessToken, type TokenUser } from './tokens.js';
 
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 }; // OWASP 2024 baseline for argon2id
@@ -14,13 +15,6 @@ const REFRESH_COOKIE = 'ccs_rt';
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
 
-const password = z
-  .string()
-  .min(10, 'Password must be at least 10 characters')
-  .max(200)
-  .regex(/[A-Za-z]/, 'Password must contain a letter')
-  .regex(/[0-9]/, 'Password must contain a number');
-const email = z.string().trim().toLowerCase().email('Enter a valid email address').max(254);
 
 export interface Deps {
   db: Db;

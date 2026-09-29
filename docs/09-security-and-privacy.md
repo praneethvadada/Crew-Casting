@@ -14,6 +14,7 @@
 | Email verification | 6-digit code, hashed in Redis, 15 minutes, 60-second resend cooldown. A verified email is **required for checkout**. |
 | Password reset | Opaque token, hashed in Redis, 30 minutes, single use. The response is the same whether or not the email exists. A reset revokes all sessions. |
 | Staff accounts | Created only by admins. Only `super_admin` can create admins or change roles, and nobody can change their own role or status. |
+| Replacing the super admin | From the server only: `node dist/set-admin.js` in the auth container, with `NEW_ADMIN_EMAIL` and `NEW_ADMIN_PASSWORD` in the environment. The preview wraps it as `preview.sh admin <email>`, which asks for the password without echoing it. The tool applies the normal password rules, creates or updates that account as an active, verified `super_admin`, deactivates and signs out every other `super_admin` (nothing is deleted), and writes `admin.credentials_set` to the audit log. The password is never stored in files or the repository. |
 
 ## Authorisation
 

@@ -18,15 +18,26 @@
 .mobile-menu nav a { font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: 1.25; color: var(--ink); border-bottom: 1px solid var(--line); padding: 14px 0; }
 
 /* ── Footer (bright, editorial) ────────────────────────────────────────── */
-.site-footer { padding: 88px 0 40px; background: var(--ivory); border-top: 1px solid var(--line); }
-.site-footer .statement { font-family: var(--font-display); font-size: clamp(26px, 2.4vw, 34px); line-height: 1.2; max-width: 22ch; }
-.site-footer .top { display: grid; grid-template-columns: 1.3fr repeat(3, 1fr); gap: 48px; }
-.site-footer h4 { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 18px; }
+/* Footer: brand block + three link columns on one grid, all top-aligned. */
+.site-footer { padding: 72px 0 36px; background: var(--ivory); border-top: 1px solid var(--line); }
+.site-footer .top { display: grid; grid-template-columns: minmax(280px, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 40px 48px; align-items: start; }
+.site-footer .brand-col { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.site-footer .brand-col a { display: inline-block; line-height: 0; }
+.site-footer .statement { font-family: var(--font-display); font-size: 22px; line-height: 1.35; color: var(--ink-2); max-width: 26ch; margin: 0; }
+.site-footer h4 { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.3; margin: 0 0 18px; }
 .site-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.site-footer li a { color: var(--ink-2); font-size: 16px; transition: color .2s; }
+.site-footer li a { color: var(--ink-2); font-size: 17px; line-height: 1.4; transition: color .2s; }
 .site-footer li a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
-.site-footer .bottom { margin-top: 72px; padding-top: 28px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 15px; color: var(--text-muted); }
-@media (max-width: 860px) { .site-footer .top { grid-template-columns: 1fr 1fr; } .site-footer .brand-col { grid-column: 1 / -1; } }
+.site-footer .bottom { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; font-size: 15px; color: var(--text-muted); }
+@media (max-width: 960px) {
+  .site-footer .top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .site-footer .brand-col { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .site-footer { padding-top: 56px; }
+  .site-footer .top { grid-template-columns: 1fr 1fr; gap: 32px 24px; }
+  .site-footer .bottom { flex-direction: column; align-items: flex-start; }
+}
 
 /* ── Studio (talent workspace) shell ───────────────────────────────────── */
 .studio-header { position: sticky; top: 0; z-index: 40; height: 80px; background: rgba(252,251,247,.96); backdrop-filter: blur(12px); box-shadow: 0 1px 0 var(--line); }

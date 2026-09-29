@@ -11,6 +11,7 @@
 | End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass on the dev stack (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal). ✅ 81 / 81 on the preview stack (2026-09-29, fallback path without real video). |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
+| Footer re-aligned (2026-09-29) | ✅ checked in the browser at 1440px and 375px |
 | Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
 | Browser QA: payment, activation, messages and admin screens on mobile | ⏳ not yet |
 | Production deployment | 🟡 Dockerfile, compose, Nginx, backups, deploy script and CI/CD built; the production images passed 69/69 checks locally over HTTPS. Shared-server mode validated locally (compose profiles, `nginx -t` on both templates and on the host site file with nginx 1.24, loopback proxy test). Not live yet. |
@@ -67,7 +68,7 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
   4. Add the host Nginx site (`nginx -t`, then a graceful reload).
 
   Steps are in [12-go-live-setup.md](12-go-live-setup.md#1a-shared-server-hostinger-vps). **Never run `server-setup.sh` on this server.**
-- [x] **Preview on the server (test data only):** `infra/preview/preview.sh`. It gives `http://<server-ip>:18090` over plain HTTP, with mock payments and local test storage and mailbox (D-29). Verified locally: 81/81 smoke checks. **Remove it once production is live.**
+- [x] **Preview on the server (test data only):** `infra/preview/preview.sh`. It gives `http://<server-ip>:18090` over plain HTTP, with mock payments and local test storage and mailbox (D-29). Verified locally: 81/81 smoke checks. Change its admin with `preview.sh admin <email>` (the old admin is deactivated). **Remove it once production is live.**
 - [ ] **Privacy Policy storage location:** the database is on the Hostinger VPS, outside Canada (D-28). Update the storage-location and cross-border wording in the legal documents before launch, with counsel.
 - [ ] **Server security (owner's decision; we do not change it):** on the shared server, MySQL is published on `0.0.0.0:3307` and `3309`; the Java apps on 8080–8083, `qa-backend` on 5100 and `qa-frontend` on 8090 are public. Consider limiting them to `127.0.0.1` or to trusted IPs. Our stack publishes only `127.0.0.1:18080`.
 - [ ] **VPS hardening (dedicated servers only):** scripted in `server-setup.sh` (ufw 22/80/443, key-only SSH, fail2ban, unattended upgrades; containers already non-root). It is not used on the shared Hostinger server.

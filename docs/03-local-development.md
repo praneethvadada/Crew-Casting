@@ -43,6 +43,8 @@ npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 
 **Smoke test against another stack:** `ENV_FILE=<settings file> API=<url>/api/v1 MAILPIT=<mailbox url> node infra/scripts/smoke.mjs`. The test reads S3 settings from `ENV_FILE` (default `.env`), using `S3_PUBLIC_ENDPOINT` when set.
 
+**Replace the super admin** (any environment, run inside the auth service): `NEW_ADMIN_EMAIL=… NEW_ADMIN_PASSWORD=… node dist/set-admin.js`, or `npx tsx src/set-admin.ts` in `services/auth-service` for development. Other super admins are deactivated. See 09.
+
 **Preview on a server:** `sh infra/preview/preview.sh up <server-ip> [port]` (see [11-deployment.md](11-deployment.md#preview-on-the-servers-ip-and-a-port-test-data-only)).
 
 ## What the smoke test covers (77 checks)

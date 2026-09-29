@@ -190,6 +190,7 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 |---|---|
 | Start, or rebuild after `git pull` | `sh infra/preview/preview.sh up <server-ip> [port]` |
 | Address and test logins | `sh infra/preview/preview.sh info` |
+| Replace the admin (asks for the password; the old admin is deactivated) | `sh infra/preview/preview.sh admin <email>` |
 | Status / logs | `sh infra/preview/preview.sh status` · `sh infra/preview/preview.sh logs gateway` |
 | Stop (keep test data) / remove everything | `sh infra/preview/preview.sh down` · `sh infra/preview/preview.sh destroy` |
 
@@ -211,6 +212,7 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 | Logs | `docker compose logs -f --tail=100 gateway hiring` |
 | Deploy a version / roll back | `./deploy.sh <sha>` · `./deploy.sh rollback` |
 | Backup now | `docker compose exec backup backup.sh once` |
+| Replace the super admin | `read -rs NEW_ADMIN_PASSWORD && export NEW_ADMIN_PASSWORD && NEW_ADMIN_EMAIL=<email> docker compose run --rm -T -e NEW_ADMIN_EMAIL -e NEW_ADMIN_PASSWORD auth node dist/set-admin.js` |
 | Restore (stop app services first) | `docker compose stop gateway auth account hiring payment media media-worker && docker compose run --rm backup restore.sh <timestamp> [db] && docker compose up -d` |
 | More transcoding capacity | `docker compose up -d --scale media-worker=3` |
 | Malware scanning | set `MALWARE_SCANNER=clamav` and add `clamav` to `COMPOSE_PROFILES` (e.g. `shared,clamav`), then `docker compose up -d` |

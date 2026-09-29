@@ -24,7 +24,7 @@ apps/web/
   src/components/
     Brand.tsx                Logo, Mark, Lockup — always the official artwork (/brand/ccs-*.png)
     Editorial.tsx            SitePhoto (website slot image + credit), FrameFallback (typographic frame), Viewfinder
-    SiteChrome.tsx           public header/footer (footer uses .theme-dark)
+    SiteChrome.tsx           public header and footer (light ivory footer: logo + statement, three link columns)
     ui.tsx                   Status, Spinner, PageLoading, Photo, Modal, Toast, Ring, Empty, ErrorNote, Confirm
     Media.tsx                VideoPlayer (hls.js with auth), Lightbox, AssetThumb
     Icon.tsx                 inline SVG icon set
@@ -168,7 +168,7 @@ Stylesheets:
 | `tokens.css` | Palette, fonts, radii |
 | `base.css` | Type scale, motion |
 | `components.css` | Buttons, inputs, tables, modals, status |
-| `layout.css` | Header, footer, studio shell, admin shell, KPI strip |
+| `layout.css` | Header, footer, studio shell, admin shell, KPI strip. **Footer:** a grid with the brand block (96px logo linked home, 22px display statement) and three link columns (Talent, Productions, Company) on one top line. Headings and links are 17px. It becomes the brand block plus 3 columns below 960px, and 2 columns below 600px. |
 | `landing.css` | Public pages, auth, light page bands |
 | `forms.css` | Wizard, media fields, lightbox |
 | `studio.css` | Talent pages |

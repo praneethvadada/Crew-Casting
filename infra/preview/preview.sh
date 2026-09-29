@@ -4,6 +4,8 @@
 #
 #   sh infra/preview/preview.sh up <server-ip> [port]   build + start (port default 18090)
 #   sh infra/preview/preview.sh info                    show the address and test logins
+#   sh infra/preview/preview.sh admin <email>           replace the admin (asks for the password;
+#                                                       the old admin is deactivated and signed out)
 #   sh infra/preview/preview.sh status | logs [service]
 #   sh infra/preview/preview.sh down                    stop the preview (keeps its test data)
 #   sh infra/preview/preview.sh destroy                 stop it and delete its test data
@@ -76,7 +78,11 @@ info() {
   echo ""
   echo "  Preview:        $url"
   echo "  Admin sign-in:  $url/admin/login"
-  echo "                  $(val SEED_ADMIN_EMAIL)  /  $(val SEED_ADMIN_PASSWORD)"
+  if [ -n "$(val SEED_ADMIN_PASSWORD)" ]; then
+    echo "                  $(val SEED_ADMIN_EMAIL)  /  $(val SEED_ADMIN_PASSWORD)"
+  else
+    echo "                  $(val SEED_ADMIN_EMAIL)  /  (the password you set with: preview.sh admin)"
+  fi
   echo "  Test mailbox:   $url/mailpit/   (sign-up codes; user: preview  password: $(val MAILPIT_PASSWORD))"
   echo "  Payments are simulated. Plain HTTP — use made-up accounts and test data only."
   echo ""
@@ -122,6 +128,20 @@ case "${1:-}" in
     info
     ;;
   info) info ;;
+  admin)
+    need_env
+    new_email="${2:-}"
+    [ -n "$new_email" ] || { echo "Usage: sh infra/preview/preview.sh admin <email>"; exit 1; }
+    printf 'New admin password (at least 10 characters, with a letter and a number): '
+    stty -echo 2>/dev/null || true; read -r pw; stty echo 2>/dev/null || true; echo
+    printf 'Type it again: '
+    stty -echo 2>/dev/null || true; read -r pw2; stty echo 2>/dev/null || true; echo
+    [ "$pw" = "$pw2" ] || { echo "The two passwords differ — nothing changed."; exit 1; }
+    NEW_ADMIN_EMAIL="$new_email" NEW_ADMIN_PASSWORD="$pw" dc run --rm -T -e NEW_ADMIN_EMAIL -e NEW_ADMIN_PASSWORD auth node dist/set-admin.js
+    # Keep the settings file in step: the new email, and no stored admin password.
+    sed -i.bak -e "s|^SEED_ADMIN_EMAIL=.*|SEED_ADMIN_EMAIL=$new_email|" -e '/^SEED_ADMIN_PASSWORD=/d' "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+    echo "==> Sign in at $(val PUBLIC_WEB_URL)/admin/login as $new_email"
+    ;;
   status) need_env; dc ps ;;
   logs) need_env; shift; dc logs --tail=100 "$@" ;;
   down) need_env; dc down; echo "==> Preview stopped (test data kept)" ;;

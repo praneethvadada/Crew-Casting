@@ -61,34 +61,33 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="container">
         <div className="top">
-          <div className="brand-col stack gap-24">
-            <Logo height={150} />
+          <div className="brand-col">
+            <Link to="/" aria-label="Canada Casting Studio Inc. — home"><Logo height={96} /></Link>
             <p className="statement">Casting for Canadian film, television and commercial production.</p>
           </div>
-          <div>
+          <nav className="footer-col" aria-label="Talent">
             <h4>Talent</h4>
             <ul>
               <li><Link to="/signup">Create a profile</Link></li>
               <li><Link to="/casting-roles">Casting categories</Link></li>
               <li><Link to="/login">Sign in</Link></li>
             </ul>
-          </div>
-          <div>
+          </nav>
+          <nav className="footer-col" aria-label="Productions">
             <h4>Productions</h4>
             <ul>
               <li><a href="mailto:casting@canadacastingstudio.com">Find talent for a production</a></li>
-              <li><a href="mailto:casting@canadacastingstudio.com">Search talent</a></li>
               <li><Link to="/admin/login">Casting team sign in</Link></li>
             </ul>
-          </div>
-          <div>
+          </nav>
+          <nav className="footer-col" aria-label="Company">
             <h4>Company</h4>
             <ul>
               <li><Link to="/legal/terms">Terms of Service</Link></li>
               <li><Link to="/legal/privacy">Privacy Policy</Link></li>
               <li><a href="mailto:support@canadacastingstudio.com">Support</a></li>
             </ul>
-          </div>
+          </nav>
         </div>
         <div className="bottom">
           <span>© {new Date().getFullYear()} Canada Casting Studio Inc. All rights reserved.</span>
