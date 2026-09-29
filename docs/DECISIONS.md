@@ -173,3 +173,12 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
   - Media and backups stay enforced to AWS Canada in code (D-25 is unchanged for them).
   - PostgreSQL, with account and profile data, is stored in the VPS's country.
 - **Consequence:** before launch, the Privacy Policy must state that location and the cross-border transfer, instead of "stored in Canada" (PIPEDA transparency; Law 25 privacy impact assessment for transfers outside Québec). Moving to a Canadian VPS later needs no code changes.
+
+### D-29: Public HTTP preview on the VPS (test data only)
+- **Context:** the owner wanted to see the platform on the server at `IP:port` before the domain, AWS and Stripe exist. On 2026-09-29 they explicitly accepted plain HTTP with test data only.
+- **Decision:** a separate Compose project `ccs-preview` (`infra/preview`), in staging mode.
+  - Two staging-only switches: `COOKIE_SECURE=false` and `DATA_RESIDENCY_CHECK=off`. Production refuses both.
+  - Local SeaweedFS and Mailpit behind the same port; mock payments; no backups.
+  - The same isolation rules as D-27: own project, subnet and caps, a port check, and label-filtered pruning.
+- **Limits:** passwords travel unencrypted, media is stored on the server outside Canada, and anyone with the address can open it. Never use real people's data in it. Remove it (`preview.sh destroy`) once the real site is live.
+

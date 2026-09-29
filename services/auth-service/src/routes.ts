@@ -6,7 +6,7 @@ import {
   AppError, audit, badRequest, clientIp, conflict, notFound, pagination, parse, requireAdmin, requireAuth,
   requireRole, unauthenticated, withTx, type Db, type EventBus, type Redis, type ServiceClient,
 } from '@ccs/shared';
-import { config, isProd } from './config.js';
+import { config, cookieSecure } from './config.js';
 import { issueRefreshToken, jwks, otpCode, opaqueToken, revokeAllForUser, sha256, signAccessToken, type TokenUser } from './tokens.js';
 
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 }; // OWASP 2024 baseline for argon2id
@@ -49,7 +49,7 @@ export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }
   const setRefreshCookie = (reply: FastifyReply, token: string, expires: Date) =>
     reply.setCookie(REFRESH_COOKIE, token, {
       httpOnly: true,
-      secure: isProd || config.APP_ENV === 'staging',
+      secure: cookieSecure,
       sameSite: 'lax',
       path: '/api/v1/auth',
       expires,

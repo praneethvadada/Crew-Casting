@@ -1,0 +1,70 @@
+# Canada Casting Studio — PREVIEW stack (run it with infra/preview/preview.sh). NOT for real users.
+# The owner approved this on 2026-09-29: plain HTTP on a public port, test data only.
+#
+# A separate Compose project ("ccs-preview": its own containers, volumes and network),
+# so it never touches the production project "ccs" or anything else on the server.
+# Differences from production:
+#   * web is published on a PUBLIC port (plain HTTP) instead of 127.0.0.1
+#   * APP_ENV=staging, mock payments, placeholder images
+#   * media in a local SeaweedFS store instead of AWS Montréal (test data only)
+#   * email goes to a password-protected test mailbox (Mailpit) at /mailpit/
+#   * no backups; images are built on the server (no registry)
+name: ccs-preview
+
+services:
+  web:
+    build: { context: ., target: web }
+    ports: !override ["${PREVIEW_PORT:?set PREVIEW_PORT}:80"]
+    environment:
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates-preview
+      S3_BUCKET: ${S3_BUCKET}
+    volumes: ["./infra/preview/nginx:/etc/nginx/templates-preview:ro"]
+    depends_on:
+      seaweed: { condition: service_started }
+      mailpit: { condition: service_started }
+
+  auth:
+    environment:
+      COOKIE_SECURE: "false"   # plain-HTTP preview; refused when APP_ENV=production
+
+  media:
+    environment:
+      DATA_RESIDENCY_CHECK: "off"   # staging-only switch; production always enforces Canada
+  media-worker:
+    environment:
+      DATA_RESIDENCY_CHECK: "off"
+
+  backup:
+    profiles: [disabled]
+
+  seaweed:
+    image: chrislusf/seaweedfs:3.80
+    restart: unless-stopped
+    networks: [internal]
+    cpus: 0.5
+    mem_limit: 512m
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /tmp/s3.json <<JSON
+        {"identities":[{"name":"ccs","credentials":[{"accessKey":"$${S3_KEY}","secretKey":"$${S3_SECRET}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        JSON
+        exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=0 -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    environment:
+      S3_KEY: ${S3_ACCESS_KEY_ID}
+      S3_SECRET: ${S3_SECRET_ACCESS_KEY}
+    volumes: ["s3data:/data"]
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    networks: [internal]
+    cpus: 0.25
+    mem_limit: 128m
+    environment:
+      MP_WEBROOT: /mailpit/
+      MP_UI_AUTH: preview:${MAILPIT_PASSWORD:?set MAILPIT_PASSWORD}
+      MP_MAX_MESSAGES: "500"
+
+volumes:
+  s3data: {}

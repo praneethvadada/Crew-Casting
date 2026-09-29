@@ -11,3 +11,4 @@ backups/
 certs/
 .deployed-tag
 .previous-tag
+.preview-seeded

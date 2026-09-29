@@ -41,6 +41,10 @@ npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 
 **Claude preview:** `.claude/launch.json` defines a `web` configuration that runs Vite on port 5173.
 
+**Smoke test against another stack:** `ENV_FILE=<settings file> API=<url>/api/v1 MAILPIT=<mailbox url> node infra/scripts/smoke.mjs`. The test reads S3 settings from `ENV_FILE` (default `.env`), using `S3_PUBLIC_ENDPOINT` when set.
+
+**Preview on a server:** `sh infra/preview/preview.sh up <server-ip> [port]` (see [11-deployment.md](11-deployment.md#preview-on-the-servers-ip-and-a-port-test-data-only)).
+
 ## What the smoke test covers (77 checks)
 
 1. **Public catalogue:**
@@ -112,13 +116,14 @@ Every service validates its env with zod at startup and exits on invalid config.
 | `AUTH_SERVICE_URL` … `MEDIA_SERVICE_URL` | gateway and callers | `http://localhost:400x` | Internal service URLs (defaults in `serviceUrlSchema`) |
 | `S3_REGION` | media | `ca-central-1` | |
 | `S3_BUCKET` | media | `ccs-media-dev` | Created automatically in development |
+| `COOKIE_SECURE` | auth | `auto` | `Secure` flag on the refresh cookie. `auto` means on in staging and production. `false` exists only for the plain-HTTP preview (`infra/preview`); auth refuses to start with it in production. |
 | `S3_ENDPOINT` | media | `http://localhost:9000` | **Empty for real AWS S3** |
 | `S3_PUBLIC_ENDPOINT` | media | `http://localhost:9000` | The host browsers use for presigned URLs; it can differ inside Docker |
 | `S3_FORCE_PATH_STYLE` | media | `true` | `false` for AWS |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | media | dev values | In production, an IAM user limited to the bucket |
 | `S3_SSE` | media | empty | `AES256` or `aws:kms` in production |
 | `SIGNED_URL_TTL_SECONDS` | media | `600` | Lifetime of presigned GET URLs |
-| `DATA_RESIDENCY_CHECK` | media | `on` | Staging only: `off` allows an S3-compatible test store. Production always requires AWS S3 in Canada with SSE. |
+| `DATA_RESIDENCY_CHECK` | media | `on` | Staging only: `off` allows an S3-compatible test store, and the media service then creates the bucket at startup (as in development). Production always requires AWS S3 in Canada with SSE. |
 | `MEDIA_ROLE` | media | `all` | `all`, `api` or `worker` |
 | `MEDIA_AUTO_APPROVE` | media | `true` | Whether media is approved without moderation |
 | `MALWARE_SCANNER` | media | `none` | `clamav` to scan every upload |

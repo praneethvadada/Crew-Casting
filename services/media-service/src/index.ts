@@ -14,7 +14,9 @@ const bus = new EventBus(redis, 'media', log);
 const queue = new Queue('media-processing', { connection: redis });
 
 await migrate(db, fileURLToPath(new URL('../migrations', import.meta.url)), log);
-if (config.APP_ENV === 'development') await ensureBucket().catch((err) => log.warn({ err }, 'could not ensure bucket'));
+// Test stores only (development, or a staging preview with DATA_RESIDENCY_CHECK=off);
+// production buckets are created by infra/aws/setup-aws.sh and verified below.
+if (!enforceCanada) await ensureBucket().catch((err) => log.warn({ err }, 'could not ensure bucket'));
 if (enforceCanada) {
   try { log.info({ region: await assertCanadianBucket() }, 'media bucket verified in Canada'); }
   catch (err) { log.fatal({ err }, 'data-residency check failed — refusing to start'); process.exit(1); }

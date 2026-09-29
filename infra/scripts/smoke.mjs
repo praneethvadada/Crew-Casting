@@ -3,7 +3,8 @@
 // Walks the complete talent journey and core admin operations.
 import { loadEnv } from './env.mjs';
 
-const env = loadEnv();
+// ENV_FILE picks the settings of the stack under test (default .env = dev; e.g. .env.preview).
+const env = loadEnv(process.env.ENV_FILE ?? '.env');
 const API = process.env.API ?? 'http://localhost:4000/api/v1';
 const MAILPIT = process.env.MAILPIT ?? 'http://localhost:8025';
 let cookie = '';
@@ -86,7 +87,7 @@ const headshot = await upload(token, { name: 'headshot.jpg', type: 'image/jpeg',
 ok(headshot.status === 'ready' && headshot.variants?.thumb, 'image processed into responsive variants', headshot);
 {
   const { S3Client, GetObjectCommand } = await import('@aws-sdk/client-s3');
-  const s3 = new S3Client({ region: env.S3_REGION, endpoint: env.S3_ENDPOINT || undefined, forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+  const s3 = new S3Client({ region: env.S3_REGION, endpoint: env.S3_PUBLIC_ENDPOINT || env.S3_ENDPOINT || undefined, forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
     credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }, requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
   const obj = await s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: `public-approved-media/${signup.data.user.id}/${headshot.id}/original.jpg` }));
   const stored = Buffer.from(await obj.Body.transformToByteArray());
@@ -138,10 +139,12 @@ else {
 }
 
 let activeRegId = regId;
+let activeRoleId = actor.id; // the role whose registration becomes active
 if (!reelOk) {
   const bg = roles.data.roles.find((r) => r.slug === 'background-artist');
   const r2 = await call('POST', '/hiring/me/registrations', { roleId: bg.id }, token);
   activeRegId = r2.data.registration.id;
+  activeRoleId = bg.id;
   const photo = await upload(token, { name: 'full.jpg', type: 'image/jpeg', bytes: jpeg, context: 'registration', registrationId: activeRegId, fieldKey: 'full_length_photo' });
   await call('PUT', `/hiring/me/registrations/${activeRegId}`, { data: { available_days: ['Monday', 'Friday'], notice: '24 hours', full_length_photo: [photo.id] } }, token);
   const s2 = await call('POST', `/hiring/me/registrations/${activeRegId}/submit`, {}, token);
@@ -189,7 +192,7 @@ ok(rev.data.totals.length >= 1, `revenue: ${rev.data.totals.map((t) => `${t.curr
 
 // Admin announcements: role audience → broadcast → talent notification → history.
 const talentId = signup.data.user.id;
-const aud = await call('GET', `/hiring/admin/audiences/role/${actor.id}`, null, at);
+const aud = await call('GET', `/hiring/admin/audiences/role/${activeRoleId}`, null, at);
 ok(aud.status === 200 && aud.data.userIds.includes(talentId), 'role audience includes the active talent');
 const bTitle = `Smoke announcement ${Date.now()}`;
 const bc = await call('POST', '/accounts/admin/notifications/broadcast', { userIds: [talentId], title: bTitle, body: 'Hello from casting', audienceLabel: 'Active Principal Actor registrations' }, at);
@@ -213,11 +216,11 @@ ok((await call('GET', `/hiring/me/threads/${th.data.thread.id}`, null, token)).d
 const cons = await call('GET', '/accounts/me/consents', null, token);
 const vis = cons.data.consents.find((c) => c.documentType === 'casting_visibility' && !c.withdrawnAt);
 const wd = await call('POST', `/accounts/me/consents/${vis.id}/withdraw`, {}, token);
-const hidden = (await call('GET', `/hiring/admin/talent?roleId=${actor.id}&pageSize=100`, null, at)).data.items.find((x) => x.userId === talentId);
+const hidden = (await call('GET', `/hiring/admin/talent?roleId=${activeRoleId}&pageSize=100`, null, at)).data.items.find((x) => x.userId === talentId);
 const pv = await call('GET', '/hiring/me/casting-profile', null, token);
 ok(wd.status === 200 && hidden?.castingVisible === false && pv.data.profile.castingVisible === false, 'withdrawn casting consent marks the talent hidden from casting');
 await call('POST', '/accounts/me/consents', { documentType: 'casting_visibility', documentVersion: vis.documentVersion }, token);
-const back = (await call('GET', `/hiring/admin/talent?roleId=${actor.id}&pageSize=100`, null, at)).data.items.find((x) => x.userId === talentId);
+const back = (await call('GET', `/hiring/admin/talent?roleId=${activeRoleId}&pageSize=100`, null, at)).data.items.find((x) => x.userId === talentId);
 ok(back?.castingVisible === true, 'accepting again makes the talent visible to casting');
 
 // Exports page through every row with the current filters.

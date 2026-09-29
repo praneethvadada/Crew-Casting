@@ -8,7 +8,7 @@
 | Password policy | ≥ 10 characters, at least one letter and one number |
 | Login protection | Account locks for 15 minutes after 5 failed attempts. The gateway allows 10 logins per minute per IP. Unknown emails are hashed anyway, so response timing reveals nothing. Every failure is audited. |
 | Access token | ES256 JWT, 15 minutes. Claims: `sub`, `role`, `email`, `name`, `ev` (email verified), `sid` (session family). **Held in memory only** in the browser. |
-| Refresh token | 48 random bytes, stored as SHA-256. httpOnly cookie `ccs_rt`, `SameSite=Lax`, path `/api/v1/auth`, `Secure` in staging and production, 30 days. |
+| Refresh token | 48 random bytes, stored as SHA-256. httpOnly cookie `ccs_rt`, `SameSite=Lax`, path `/api/v1/auth`, `Secure` in staging and production (`COOKIE_SECURE=auto`), 30 days. `COOKIE_SECURE=false` is allowed only outside production, for the plain-HTTP preview. |
 | Rotation and theft detection | Each refresh rotates the token. Presenting an already-rotated token revokes the whole family (`reuse_detected`, audited). |
 | Signing keys | Only the auth-service holds the private key. The gateway verifies with the public key, which is also published at `/auth/.well-known/jwks.json` (a `kid` is derived from it). |
 | Email verification | 6-digit code, hashed in Redis, 15 minutes, 60-second resend cooldown. A verified email is **required for checkout**. |

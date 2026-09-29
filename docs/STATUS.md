@@ -8,7 +8,7 @@
 
 | Check | Result (2026-09-28) |
 |---|---|
-| End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal) |
+| End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass on the dev stack (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal). ✅ 81 / 81 on the preview stack (2026-09-29, fallback path without real video). |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
 | Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
@@ -61,14 +61,15 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
   - resource caps, a pinned subnet and label-filtered image pruning;
   - `shared-server-setup.sh`, which changes nothing else on the server.
 - [ ] **Go-live setup (Hostinger VPS, shared mode):**
-  1. Read-only checks, then `shared-server-setup.sh`.
+  1. ✅ Read-only checks (2026-09-28/29): port 18080 free, subnet `172.30.50.0/24` free, nginx 1.24, 11 GB RAM free. ✅ `shared-server-setup.sh` run (2026-09-29): the `deploy` user, key login and `/opt/ccs` work, and the existing `qa-*` containers were unaffected (still up 5 weeks).
   2. GitHub secrets, then `DEPLOY_ENABLED=true`.
   3. First deploy with seed.
   4. Add the host Nginx site (`nginx -t`, then a graceful reload).
 
   Steps are in [12-go-live-setup.md](12-go-live-setup.md#1a-shared-server-hostinger-vps). **Never run `server-setup.sh` on this server.**
+- [x] **Preview on the server (test data only):** `infra/preview/preview.sh`. It gives `http://<server-ip>:18090` over plain HTTP, with mock payments and local test storage and mailbox (D-29). Verified locally: 81/81 smoke checks. **Remove it once production is live.**
 - [ ] **Privacy Policy storage location:** the database is on the Hostinger VPS, outside Canada (D-28). Update the storage-location and cross-border wording in the legal documents before launch, with counsel.
-- [ ] **Server security (owner's decision; we do not change it):** on the shared server, MySQL is published on `0.0.0.0:3307` and `3309`, and the Java apps on 8080–8083 are public. Consider limiting them to `127.0.0.1` or to trusted IPs. Our stack publishes only `127.0.0.1:18080`.
+- [ ] **Server security (owner's decision; we do not change it):** on the shared server, MySQL is published on `0.0.0.0:3307` and `3309`; the Java apps on 8080–8083, `qa-backend` on 5100 and `qa-frontend` on 8090 are public. Consider limiting them to `127.0.0.1` or to trusted IPs. Our stack publishes only `127.0.0.1:18080`.
 - [ ] **VPS hardening (dedicated servers only):** scripted in `server-setup.sh` (ufw 22/80/443, key-only SSH, fail2ban, unattended upgrades; containers already non-root). It is not used on the shared Hostinger server.
 - [ ] **Staging and production environments:** separate `.env` / secrets per environment, never committed; separate S3 buckets and databases.
 - [x] **Backups:** the `backup` container runs a nightly `pg_dump` of all 5 DBs to a separate S3 bucket, and `restore.sh` restores a set. Both were tested locally.
@@ -129,6 +130,7 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
 | Header logo lockup | Currently the mark and wordmark side by side, cut from the official logo. Confirm, or supply an official horizontal version. |
 | Refund policy | Full or partial; the time window. Admin can already issue both. |
 | Hosting location | **Decided 2026-09-28:** the owner's existing Hostinger VPS, in shared mode (D-27, D-28). Hostinger has no Canadian data centre, so the database is outside Canada; media and backups stay in AWS Montréal. Still to confirm: the Privacy Policy wording naming the VPS country (with counsel). A later move to a Canadian VPS needs no code changes. |
+| Domain cut-over | `canadacastingstudio.com` currently serves a **GoDaddy Website Builder** site (seen 2026-09-29). Pointing it at the VPS replaces that site. Decide whether to launch on the main domain or a subdomain first. Before moving the nameservers to Cloudflare, check that every existing DNS record (especially **MX/TXT for email**) is copied, so email keeps working. |
 | Data retention details | The Privacy Policy defaults are 30 days after a deletion request, six years for tax records and 30-day backups. Confirm them. |
 | Manual verification | Which roles require it. Currently only Stunt Performer. |
 | Real prices and validity | Seeded as examples (CAD, 13% HST). All are editable in admin. |

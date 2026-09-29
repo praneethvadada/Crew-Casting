@@ -2,20 +2,28 @@
 # Adds one site for our domain only; every other site on the server is untouched.
 #
 # Install (replace canadacastingstudio.com with the real domain first):
-#   sudo cp host-site.conf /etc/nginx/sites-available/ccs.conf
-#   sudo ln -s /etc/nginx/sites-available/ccs.conf /etc/nginx/sites-enabled/ccs.conf
+#   sudo cp host-site.conf /etc/nginx/sites-available/zz-ccs.conf
+#   sudo ln -s /etc/nginx/sites-available/zz-ccs.conf /etc/nginx/sites-enabled/zz-ccs.conf
 #   sudo nginx -t                   # must say "syntax is ok" and "test is successful"
 #   sudo systemctl reload nginx     # graceful: running connections are not dropped
-# Undo:  sudo rm /etc/nginx/sites-enabled/ccs.conf && sudo nginx -t && sudo systemctl reload nginx
+# Undo:  sudo rm /etc/nginx/sites-enabled/zz-ccs.conf && sudo nginx -t && sudo systemctl reload nginx
+#
+# Written so it cannot change how the server's other sites behave:
+#   * The file name starts with "zz-" so Nginx loads it LAST. Without a
+#     default_server, the first site loaded on a port becomes that port's default
+#     (what answers unknown names / the bare IP); loading last keeps the existing default.
+#   * No "http2" on the listen lines: in nginx 1.24 that flag applies to the whole
+#     port, so it would switch HTTP/2 on for every other site on 443 as well.
+#     (Cloudflare talks to the origin over HTTP/1.1 anyway.)
+#   * No default_server, no ipv6only (already set by another site on [::]:443).
 #
 # TLS: Cloudflare (proxied, SSL "Full (strict)") → this server with the Cloudflare
 # origin certificate that the deploy workflow writes to /opt/ccs/certs.
 # Our containers listen only on 127.0.0.1:18080 (CCS_HTTP_PORT).
 
 server {
-  # nginx 1.24 syntax (Ubuntu 24.04). On nginx 1.25.1+ use "listen 443 ssl;" + "http2 on;".
-  listen 443 ssl http2;
-  listen [::]:443 ssl http2;
+  listen 443 ssl;
+  listen [::]:443 ssl;
   server_name canadacastingstudio.com www.canadacastingstudio.com;
 
   ssl_certificate     /opt/ccs/certs/origin.pem;

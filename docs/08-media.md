@@ -97,7 +97,7 @@ Individual form fields may be stricter (see [06-form-engine.md](06-form-engine.m
 ## Canadian data residency (enforced)
 - **Where media may live:** outside development, only in AWS S3 in a Canadian region: `ca-central-1` (Montréal) or `ca-west-1` (Calgary). `S3_ENDPOINT` must be empty, and `S3_SSE` must be set.
 - **Startup checks:** the media service refuses to start otherwise. It also verifies the bucket's real location with `GetBucketLocation`, so the IAM user needs `s3:GetBucketLocation`.
-- **Staging exception:** staging may set `DATA_RESIDENCY_CHECK=off` to use an S3-compatible test store. Production is always enforced.
+- **Staging exception:** staging may set `DATA_RESIDENCY_CHECK=off` to use an S3-compatible test store; the bucket is then created at startup. The server preview (`infra/preview`) uses this with SeaweedFS on the server, for **test data only**. Production is always enforced.
 - **Backups:** `backup.sh` checks the backup bucket's region before every upload, and refuses a custom endpoint in production.
 
 ## Data minimisation

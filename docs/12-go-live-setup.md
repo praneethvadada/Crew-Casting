@@ -193,13 +193,13 @@ To change a setting later, update `.env.production`, paste it into the `PRODUCTI
    2. On your computer, make a copy of `infra/nginx/host-site.conf.template` called `host-site.conf`, and replace `canadacastingstudio.com` with your domain. Copy it over: `scp host-site.conf root@<server-ip>:/root/ccs-site.conf`.
    3. On the server, as root:
       ```bash
-      cp /root/ccs-site.conf /etc/nginx/sites-available/ccs.conf
-      ln -s /etc/nginx/sites-available/ccs.conf /etc/nginx/sites-enabled/ccs.conf
+      cp /root/ccs-site.conf /etc/nginx/sites-available/zz-ccs.conf
+      ln -s /etc/nginx/sites-available/zz-ccs.conf /etc/nginx/sites-enabled/zz-ccs.conf
       nginx -t
       ```
    4. **Only if `nginx -t` says "syntax is ok" and "test is successful"**, reload Nginx: `systemctl reload nginx`.
       - A reload is graceful: Nginx keeps serving the other sites and finishes open connections, so nothing stops.
-      - If `nginx -t` fails, nothing has changed yet. Undo with `rm /etc/nginx/sites-enabled/ccs.conf` and look at the error.
+      - If `nginx -t` fails, nothing has changed yet. Undo with `rm /etc/nginx/sites-enabled/zz-ccs.conf` and look at the error.
 4. Open `https://<your-domain>`. Sign in at `/admin/login` with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env.production`, and **change the password immediately** (Settings).
 5. In the admin panel:
    - **Imagery & rights:** upload approved photography (placeholders never show in production).

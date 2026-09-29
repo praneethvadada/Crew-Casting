@@ -4,6 +4,60 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-09-29: Public preview on the server's IP and a port (test data only)
+
+**Why:** the owner wants to see the platform on the VPS now, at `http://<server-ip>:<port>`, before the domain, AWS and Stripe are set up. They accepted in writing that it runs over plain HTTP with test data only.
+
+**Added:**
+- `infra/preview/`:
+  - `docker-compose.preview.yml`: a separate Compose project `ccs-preview` with its own subnet `172.30.51.0/24`. `web` is on a public port. It runs `APP_ENV=staging`, `COOKIE_SECURE=false`, `DATA_RESIDENCY_CHECK=off` and mock payments. SeaweedFS and a password-protected Mailpit are added, with caps. There are no backups, and images are built locally.
+  - `nginx/default.conf.template`: the shared template, plus `/<bucket>/` proxied to SeaweedFS on the same origin (SigV4 `Host` preserved), `/mailpit/`, and `X-Robots-Tag: noindex`. HSTS is dropped.
+  - `preview.sh up|info|status|logs|down|destroy`:
+    - writes `.env.preview` with fresh test secrets (openssl only);
+    - refuses a port already used by something else;
+    - builds, starts, waits for health and seeds once;
+    - prunes only dangling images labelled `ccs`.
+- **Auth:** a `COOKIE_SECURE` setting (`auto`/`true`/`false`, default `auto` = the previous behaviour). Auth refuses to start with `false` in production.
+
+**Changed:**
+- **Media:** creates the bucket at startup whenever the residency check is off (development, or a staging preview with `DATA_RESIDENCY_CHECK=off`). Previously this happened in development only. Production is unchanged: the check stays on and the bucket is not auto-created.
+- **Smoke test:**
+  - `ENV_FILE` picks the settings file of the stack under test, and direct S3 reads use `S3_PUBLIC_ENDPOINT` when set.
+  - **Bug fix:** when the synthetic video can't be transcoded, the test switches to the Background Artist role but still checked the audience and talent search of Principal Actor. It now tracks the role that actually became active.
+- `.gitignore`: added `.preview-seeded` (`.env.preview` was already covered by `.env.*`).
+- Docs: `11` (new "Preview" section), `03` (`COOKIE_SECURE`, `ENV_FILE`), `08`, `09`, STATUS, and D-29.
+
+**Verified (locally, with the same script as on the server):**
+- `preview.sh up 127.0.0.1 18090` built, started, became healthy and seeded.
+- The smoke test against the preview passed **81/81** (fallback path).
+- Home and admin pages return 200; the mailbox returns 401 without its password; `X-Robots-Tag` is present.
+- The login cookie is set without `Secure`, so sign-in works over HTTP.
+- Total memory is about 530 MB.
+- `npm run typecheck` passes.
+
+---
+
+## 2026-09-29: Host Nginx site file made fully non-intrusive
+
+**Why:** `nginx -T` on the owner's VPS showed three existing HTTPS sites (Certbot, `listen 443 ssl`, one with `[::]:443 ssl ipv6only=on`) and no `default_server`. Two details of our site file would have changed how those sites behave.
+
+**Changed:**
+- `infra/nginx/host-site.conf.template` installs as **`zz-ccs.conf`** (was `ccs.conf`). Without a `default_server`, the first site loaded on a port becomes its default. `ccs.conf` sorts before `rchat-api`, so it would have taken over unknown names and the bare IP.
+- Removed `http2` from our `listen` lines. In nginx 1.24 it applies per port, so it would have enabled HTTP/2 for the other sites too. Cloudflare reaches the origin over HTTP/1.1 anyway.
+- `docs/12-go-live-setup.md` §7 uses the new file name. `11` explains why.
+- STATUS has a new open decision, **Domain cut-over**: `canadacastingstudio.com` currently serves a GoDaddy Website Builder site, and email DNS records must be preserved when moving to Cloudflare.
+
+**Verified:** the owner's layout was simulated in `nginx:1.24-alpine`: `conf.d` then `sites-enabled`, the same `listen` lines and server names. `nginx -t` passes. Before and after adding `zz-ccs.conf`, all existing sites, the bare IP and unknown hostnames are answered by the same server blocks, and ALPN is unchanged (no HTTP/2). Our domain reaches our block.
+
+The setup script was accidentally run on the server itself (without a key). It stopped at its argument check, and nothing was changed.
+
+**Server step done (2026-09-29):**
+- `shared-server-setup.sh` was run on the VPS with the deploy public key. It created the `deploy` user (key-only, in the docker group), `/opt/ccs` and `/opt/ccs/certs`.
+- Key login works: `ssh -i ~/.ssh/ccs_deploy deploy@<server> docker ps`.
+- All four existing `qa-*` containers were still up (5 weeks); nothing else on the server was touched.
+
+---
+
 ## 2026-09-28: Shared-server mode for the existing Hostinger VPS
 
 **Why:** the owner is deploying to their existing Hostinger VPS, which already runs other sites, Docker containers, MySQL and its own Nginx on 80/443. They asked that nothing there be stopped, even for a second.

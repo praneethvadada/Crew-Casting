@@ -84,7 +84,7 @@ The same `ccs-web` image serves both modes; `NGINX_ENVSUBST_TEMPLATE_DIR` select
 | `Dockerfile` | One multi-stage build (Node 22 Alpine). `--target service --build-arg SERVICE=<dir>` produces any backend service; `media-service` also gets ffmpeg. Images run as the non-root `node` user. `--target web` produces Nginx with the built web app. |
 | `infra/nginx/templates-standalone/default.conf.template` | Standalone mode. Port 80 serves `/healthz` and redirects everything else to HTTPS. Port 443 uses the Cloudflare origin certificate, serves the web app with SPA fallback, proxies `/api/` to the gateway, caches `/assets` for a year, and sets HSTS, the **CSP** and other security headers. It also forwards the real client IP from `CF-Connecting-IP`. |
 | `infra/nginx/templates-shared/default.conf.template` | Shared mode: plain HTTP on port 80 inside the container, with the same routes, headers and CSP. The client IP comes from `CF-Connecting-IP`, then `X-Real-IP` (set by the host Nginx). |
-| `infra/nginx/host-site.conf.template` | Shared mode: the one site file for the server's own Nginx (1.24 syntax). It terminates HTTPS for our domain and proxies to `127.0.0.1:18080`, redirecting HTTP to HTTPS. It includes install and undo commands. |
+| `infra/nginx/host-site.conf.template` | Shared mode: the one site file for the server's own Nginx. It terminates HTTPS for our domain and proxies to `127.0.0.1:18080`, redirecting HTTP to HTTPS. It includes install and undo commands. It is installed as **`zz-ccs.conf`**, so it loads last and never becomes the default site for 80/443. It has **no `http2`** on its `listen` lines: in nginx 1.24 that flag would switch HTTP/2 on for every site on the port. |
 | `docker-compose.yml` | The production/staging stack (compose project `ccs`). **Only the edge container publishes a port**: `nginx` (standalone profile) or `web` (shared profile). Every service has `cpus`/`mem_limit` caps, and the private network uses a pinned subnet. Each service receives only its own secrets (only auth has the JWT private key). All containers have healthchecks, restart policies, log rotation, `no-new-privileges` and dropped capabilities. |
 | `.env.production.example` | Every production variable (the template for `/opt/ccs/.env`) |
 | `infra/backup/` | Backup image: `backup.sh` runs a nightly `pg_dump -Fc` of all 5 DBs and uploads them to S3 with SSE. `restore.sh` restores a set, or a single DB. |
@@ -159,6 +159,49 @@ Then:
 
 A staging server uses the same files. Add a second GitHub environment (`staging`) with its own `VPS_*` secrets, and point it at a `staging` branch if you want both.
 
+## Preview on the server's IP and a port (test data only)
+
+> ⚠️ Approved by the owner on 2026-09-29 as a **throwaway demo**. It is not the production setup:
+> - it runs over **plain HTTP**, so passwords travel unencrypted;
+> - photos and videos are stored **on the server, not in Canada**;
+> - anyone who finds the address can open it.
+>
+> Use made-up accounts and test files only. Remove it once the real site is live.
+
+| | Preview | Production |
+|---|---|---|
+| Address | `http://<server-ip>:<port>` (default port 18090) | `https://<domain>` through Cloudflare and the host Nginx |
+| Compose project | `ccs-preview`: own containers, volumes and network (`172.30.51.0/24`) | `ccs` (`172.30.50.0/24`) |
+| Images | built on the server from the git checkout | pulled from GHCR by CI |
+| `APP_ENV` | `staging`, with `COOKIE_SECURE=false` and `DATA_RESIDENCY_CHECK=off` | `production` (both refused) |
+| Media | SeaweedFS container, proxied at `/<bucket>/` on the same port | AWS S3 Montréal |
+| Email | Mailpit test mailbox at `/mailpit/`, password-protected | Amazon SES |
+| Payments | mock | Stripe |
+| Backups | none | nightly to S3 |
+
+**Files:**
+- `infra/preview/docker-compose.preview.yml` is the override on top of `docker-compose.yml`.
+- `infra/preview/nginx/default.conf.template` is the shared-mode config plus the S3 and mailbox routes and `X-Robots-Tag: noindex`.
+- `infra/preview/preview.sh` is the one-command runner.
+
+**On the server** (as root, in the git checkout, e.g. `/root/Crew-Casting`, after `git pull`):
+
+| Task | Command |
+|---|---|
+| Start, or rebuild after `git pull` | `sh infra/preview/preview.sh up <server-ip> [port]` |
+| Address and test logins | `sh infra/preview/preview.sh info` |
+| Status / logs | `sh infra/preview/preview.sh status` · `sh infra/preview/preview.sh logs gateway` |
+| Stop (keep test data) / remove everything | `sh infra/preview/preview.sh down` · `sh infra/preview/preview.sh destroy` |
+
+**What `up` does:**
+1. On first run, it writes `.env.preview` (git-ignored) with fresh test secrets, a generated admin password and a mailbox password.
+2. It refuses a port that anything else on the server already uses.
+3. It builds the images, then starts only project `ccs-preview`, and waits for `/healthz`.
+4. It seeds once.
+5. It prunes only dangling images labelled `ccs`.
+
+**Server load:** the first build takes 5–10 minutes of CPU, and other services keep running. The running containers use the same CPU and memory caps as production.
+
 ## Operations cheat-sheet (on the server, in `/opt/ccs`)
 
 | Task | Command |
@@ -192,6 +235,7 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
   - Both edge templates pass `nginx -t` in the built image.
   - The shared web container, pointed at a running gateway, served `/healthz`, the SPA and `/api` on `127.0.0.1:18080`, with HSTS and the CSP.
   - `host-site.conf.template` passes `nginx -t` on `nginx:1.24`.
+  - On 2026-09-29 the owner's Nginx layout was simulated on `nginx:1.24`, with the same `listen` lines as the existing sites (including `[::]:443 ssl ipv6only=on`). Before and after adding `zz-ccs.conf`, every existing site answered the same, the bare IP and unknown names still reach the same default site, and ALPN/HTTP2 was unchanged. Only our domain reaches our site.
   - `deploy.sh` mode detection was tested: missing profile → refuses; shared → port 18080 or `CCS_HTTP_PORT`; standalone → requires the certificates.
 
 ## Scaling path
