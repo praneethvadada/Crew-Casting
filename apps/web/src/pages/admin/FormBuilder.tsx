@@ -82,6 +82,8 @@ export default function FormBuilder() {
     return run(() => put(url, { ids: n }));
   };
 
+  const openPreview = async () => setPreview((await get<{ form: FormSnapshot }>(`/hiring/admin/forms/${id}/preview`)).form);
+
   const sectionOfField = (fid: string) => steps.flatMap((s) => s.sections).find((sec) => sec.fields.some((f) => f.id === fid));
   const sectionOptions = steps.flatMap((s, i) => s.sections.map((sec) => ({ id: sec.id, label: `Step ${i + 1} · ${s.title} — ${sec.title}` })));
   /** Insert `id` before `beforeId` (or at the end) in a list of ids. */
@@ -127,7 +129,7 @@ export default function FormBuilder() {
         </div>
         <div className="row gap-8 wrap">
           <button className="btn btn-ghost btn-sm" onClick={() => setVersionsOpen(true)}><Icon name="history" size={16} /> Versions</button>
-          <button className="btn btn-outline btn-sm" onClick={async () => setPreview((await get<{ form: FormSnapshot }>(`/hiring/admin/forms/${id}/preview`)).form)}><Icon name="eye" size={16} /> Preview</button>
+          <button className="btn btn-outline btn-sm" onClick={openPreview}><Icon name="eye" size={16} /> Preview</button>
           {editable ? (
             <>
               {published && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm({ title: 'Discard draft changes?', body: `The form will return to published version ${published.version}.`, run: () => run(() => del(`/hiring/admin/forms/${id}/draft`), 'Draft discarded') })}>Discard draft</button>}
@@ -276,6 +278,23 @@ export default function FormBuilder() {
           })}
         </div>
       </Modal>
+
+      {/* Edits are saved to the draft only — keep that visible while scrolling. */}
+      {editable && (
+        <div className="draft-bar" role="status">
+          <Icon name="alert" size={20} />
+          <p>
+            <strong>Draft version {draft?.version} is not live yet.</strong>{' '}
+            {d.problems.length > 0
+              ? `Fix ${d.problems.length} issue${d.problems.length === 1 ? '' : 's'} listed above, then publish.`
+              : published
+                ? `Your changes are saved, but users still see version ${published.version} until you publish.`
+                : 'Your changes are saved. Publish to make this form available to users.'}
+          </p>
+          <button className="btn btn-outline btn-sm" onClick={openPreview}><Icon name="eye" size={16} /> Preview</button>
+          <button className="btn btn-gold btn-sm" onClick={() => setPublishOpen(true)} disabled={busy}><Icon name="check" size={16} /> Publish version {draft?.version}</button>
+        </div>
+      )}
 
       {/* Preview */}
       <Modal open={!!preview} onClose={() => setPreview(null)} title={`Preview — ${d.form.name}`} eyebrow={editable ? `Draft v${draft?.version} as users will see it` : `Published v${published?.version}`} wide>

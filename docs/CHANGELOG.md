@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-09-29: Form builder makes unpublished drafts obvious
+
+**Why:** the owner added "Testing Field" to the Master Profile form, but it did not appear on the talent's form.
+
+**Cause:** the database showed the field in **draft version 2**, while users are served **published version 1**. The only Publish button was at the top of the builder, next to a small "Editing draft v2" label, so after scrolling there was no sign that the edits were not live. This was not a bug; it was working as designed, but it was easy to miss.
+
+**Changed:** `FormBuilder.tsx` and `admin.css`. While a draft is open, a notice is pinned to the bottom of the screen (sticky, 17px): "Draft version N is not live yet. Your changes are saved, but users still see version M until you publish." It has **Preview** and **Publish version N** buttons, and when there are issues it says how many must be fixed first. The preview loader is shared with the header button. Docs: `06` (versioning).
+
+**Verified:**
+- The web typecheck passes.
+- In the browser, on the local Master Profile builder (draft v2 open), the notice shows the text above and stays 16px from the bottom of the screen while scrolled halfway down.
+
+---
+
 ## 2026-09-29: Admin replacement tool, and a cleaner footer
 
 **Why:** the owner asked to change the admin sign-in (and remove the old one), and for the footer to look better and line up.

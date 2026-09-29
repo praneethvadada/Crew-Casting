@@ -11,6 +11,7 @@
 | End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass on the dev stack (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal). ✅ 81 / 81 on the preview stack (2026-09-29, fallback path without real video). |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
+| Form builder "draft not live" notice (2026-09-29) | ✅ checked in the browser |
 | Footer re-aligned (2026-09-29) | ✅ checked in the browser at 1440px and 375px |
 | Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
 | Browser QA: payment, activation, messages and admin screens on mobile | ⏳ not yet |

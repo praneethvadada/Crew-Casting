@@ -53,6 +53,10 @@
 .builder-top .name-input { font-family: var(--font-display); font-size: 30px; font-weight: 400; border: 0; background: none; padding: 2px 4px; border-radius: 4px; min-width: 0; width: 100%; max-width: 560px; }
 .builder-top .name-input:hover, .builder-top .name-input:focus { background: var(--ivory); outline: none; }
 .version-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.draft-bar { position: sticky; bottom: 16px; z-index: 30; margin-top: 20px; display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 18px; background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: var(--r); box-shadow: 0 8px 24px rgba(40, 30, 10, .08); color: var(--ink-2); }
+.draft-bar > svg { color: var(--gold); flex: none; }
+.draft-bar p { flex: 1 1 320px; margin: 0; font-size: 17px; line-height: 1.45; }
+.draft-bar strong { color: var(--ink); }
 .builder { display: grid; grid-template-columns: 290px minmax(0, 1fr) 420px; gap: 20px; align-items: start; }
 
 .b-steps { position: sticky; top: 90px; background: var(--white); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: flex; flex-direction: column; gap: 4px; }

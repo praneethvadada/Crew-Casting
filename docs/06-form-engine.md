@@ -102,6 +102,7 @@ stateDiagram-v2
   draft --> [*]: Discard draft
 ```
 
+- **Users only ever see the published version.** Edits in the builder are saved to the draft straight away, but reach users only after **Publish**. While a draft is open, the builder pins a notice to the bottom of the screen: "Draft version N is not live yet… users still see version M until you publish". It has Preview and Publish buttons, and names any issues that must be fixed first.
 - **Only the draft can be edited.** Any step, section or field mutation against a published or archived version returns **409**.
 - **Publishing** runs `lintSnapshot()` and refuses to publish (422, with a `problems` list) when:
   - there are no enabled steps;
