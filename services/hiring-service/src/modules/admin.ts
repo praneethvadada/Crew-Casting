@@ -7,8 +7,15 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   defaultCurrency: 'CAD',
   defaultExpiringSoonDays: 30,
   allowNewRegistrations: true,
+  /** Off by default: no prices are shown anywhere and every registration is free. */
+  monetizationEnabled: false,
   castingVisibilityNotice: 'Your casting profile is visible to verified casting professionals while at least one role registration is active.',
 };
+
+export async function isMonetized(db: Db): Promise<boolean> {
+  const row = (await db.query(`SELECT value FROM settings WHERE key = 'monetizationEnabled'`)).rows[0];
+  return row?.value === true;
+}
 
 export function registerAdminRoutes(app: FastifyInstance, db: Db) {
   app.get('/admin/stats', async (req) => {
@@ -65,9 +72,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db) {
   });
 
   app.get('/settings/public', async () => {
-    const rows = (await db.query(`SELECT key, value FROM settings WHERE key IN ('supportEmail','castingVisibilityNotice','allowNewRegistrations')`)).rows;
+    const rows = (await db.query(`SELECT key, value FROM settings WHERE key IN ('supportEmail','castingVisibilityNotice','allowNewRegistrations','monetizationEnabled')`)).rows;
     const all = { ...DEFAULT_SETTINGS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
-    return { settings: { supportEmail: all.supportEmail, castingVisibilityNotice: all.castingVisibilityNotice, allowNewRegistrations: all.allowNewRegistrations } };
+    return { settings: { supportEmail: all.supportEmail, castingVisibilityNotice: all.castingVisibilityNotice, allowNewRegistrations: all.allowNewRegistrations, monetizationEnabled: all.monetizationEnabled === true } };
   });
 
   app.get('/admin/audit', async (req) => {

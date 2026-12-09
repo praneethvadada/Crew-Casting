@@ -45,6 +45,8 @@ DOMAIN=preview
 PUBLIC_WEB_URL=$url
 CORS_ORIGINS=$url
 CSP_EXTRA_SOURCES=https://images.unsplash.com
+# Optional: visitors must enter this before the site opens. Empty = open.
+SITE_PASSCODE=
 INTERNAL_API_KEY=$(openssl rand -hex 32)
 JWT_PRIVATE_KEY_B64=$priv
 JWT_PUBLIC_KEY_B64=$pub
@@ -114,6 +116,10 @@ case "${1:-}" in
     dc build
     echo "==> Starting the preview (project $PROJECT only)"
     dc up -d --remove-orphans
+    # Recreate the edge container too: its Nginx resolves the gateway's address once at start,
+    # so after the backends are recreated it would keep returning HTML 502 pages for /api.
+    # Recreating (not just restarting) also picks up changed settings such as PUBLIC_WEB_URL.
+    dc up -d --force-recreate --no-deps web
     echo "==> Waiting for it to become healthy"
     healthy || { echo "!! Not healthy yet — see: sh infra/preview/preview.sh logs"; dc ps; exit 1; }
     if [ ! -f .preview-seeded ]; then

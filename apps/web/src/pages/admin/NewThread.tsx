@@ -12,7 +12,7 @@ export function NewThreadModal({ open, onClose, talentUserId, talentName, subjec
   return (
     <Modal open={open} onClose={onClose} eyebrow={`To ${talentName}`} title="New message" footer={<>
       <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-      <button className="btn btn-gold" disabled={subject.trim().length < 2 || !body.trim()} onClick={async () => {
+      <button className="btn btn-primary" disabled={subject.trim().length < 2 || !body.trim()} onClick={async () => {
         try { const r = await post<{ thread: { id: string } }>('/hiring/admin/threads', { talentUserId, subject, category, body }); toast('Message sent. The user is notified by email.'); onClose(); nav(`/admin/messages/${r.thread.id}`); }
         catch (e) { toast((e as Error).message, 'error'); }
       }}>Send message</button>

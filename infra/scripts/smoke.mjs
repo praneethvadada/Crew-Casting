@@ -8,16 +8,18 @@ const env = loadEnv(process.env.ENV_FILE ?? '.env');
 const API = process.env.API ?? 'http://localhost:4000/api/v1';
 const MAILPIT = process.env.MAILPIT ?? 'http://localhost:8025';
 let cookie = '';
+let gate = '';
 let passed = 0;
 
 async function call(method, path, body, token, { raw = false } = {}) {
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie ? { cookie } : {}) },
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie || gate ? { cookie: [gate, cookie.startsWith('ccs_site=') ? '' : cookie].filter(Boolean).join('; ') } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const set = res.headers.get('set-cookie');
-  if (set) cookie = set.split(';')[0];
+  if (set?.startsWith('ccs_site=')) gate = set.split(';')[0];
+  else if (set) cookie = set.split(';')[0];
   const data = raw ? res : await res.json().catch(() => ({}));
   return { status: res.status, data };
 }
@@ -41,6 +43,22 @@ async function upload(token, { name, type, bytes, context = 'profile', registrat
   }
   throw new Error('processing timeout');
 }
+
+// ── 0. Site passcode and monetization ──────────────────────────────────────
+const sitePasscode = process.env.SITE_PASSCODE ?? env.SITE_PASSCODE;
+if (sitePasscode) {
+  ok((await call('GET', '/hiring/roles')).status === 403, 'site is locked without the passcode');
+  const un = await call('POST', '/site/unlock', { passcode: sitePasscode });
+  ok(un.status === 200 && gate.startsWith('ccs_site='), 'passcode unlocks the site');
+}
+const boss = await call('POST', '/auth/login', { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD });
+ok(boss.status === 200, 'admin login for settings');
+const monetize = (monetizationEnabled) => call('PUT', '/hiring/admin/settings', { monetizationEnabled }, boss.data.accessToken);
+await monetize(false);
+const free = await call('GET', '/hiring/roles');
+ok(free.data.roles.every((r) => r.feeCents === 0 && r.quote.totalCents === 0), 'monetization off: no amounts in the public catalogue');
+ok((await monetize(true)).status === 200, 'monetization turned on for the paid journey');
+cookie = '';
 
 // ── 1. Public catalogue ─────────────────────────────────────────────────────
 const roles = await call('GET', '/hiring/roles');
@@ -249,6 +267,9 @@ const rp = await call('POST', `/hiring/admin/roles/${role.data.role.id}/publish`
 ok(rp.status === 200, 'role published');
 const visible = await call('GET', '/hiring/roles');
 ok(visible.data.roles.some((r) => r.id === role.data.role.id), 'new role immediately visible to users');
+ok(visible.data.roles.every((r) => typeof r.icon === 'string' && r.icon) && visible.data.roles.find((r) => r.slug === 'stunt-performer')?.icon === 'flame', 'every role has an icon (seeded roles keep theirs)');
+const iconSet = await call('PATCH', `/hiring/admin/roles/${role.data.role.id}`, { icon: 'music' }, at);
+ok(iconSet.status === 200 && iconSet.data.role.icon === 'music', 'an administrator can choose a role icon');
 const locked = await call('POST', `/hiring/admin/sections/${sectionId}/fields`, { type: 'short_text', label: 'Should fail' }, at);
 ok(locked.status === 409, 'published versions are read-only');
 const draft = await call('POST', `/hiring/admin/forms/${fid}/draft`, {}, at);
@@ -278,5 +299,24 @@ ok(archived.status === 200 && !(await call('GET', '/hiring/roles')).data.roles.s
 await call('POST', `/hiring/admin/images/${img.data.image.id}/archive`, {}, at);
 const audit = await call('GET', '/hiring/admin/audit', null, at);
 ok(audit.data.items.some((a) => a.action === 'admin.form_published'), 'audit trail recorded');
+
+// ── Monetization off: a priced role registers for free, verification still applies ──
+ok((await call('PUT', '/hiring/admin/settings', { monetizationEnabled: false }, at)).status === 200, 'monetization turned off (the shipped default)');
+const bgRole = (await call('GET', '/hiring/admin/roles', null, at)).data.roles.find((r) => r.slug === 'background-artist');
+const freeRole = (await call('POST', '/hiring/admin/roles', { name: `Free path ${Date.now() % 100000}`, feeCents: 25000, validityValue: 6, validityUnit: 'month', requiresVerification: true, formId: bgRole.formId }, at)).data.role;
+await call('POST', `/hiring/admin/roles/${freeRole.id}/publish`, {}, at);
+const fr = (await call('POST', '/hiring/me/registrations', { roleId: freeRole.id }, token)).data.registration;
+ok(fr.role.quote.totalCents === 0 && fr.role.feeCents === 0, 'talent sees no amount on a priced role');
+const shot = await upload(token, { name: 'free.jpg', type: 'image/jpeg', bytes: jpeg, context: 'registration', registrationId: fr.id, fieldKey: 'full_length_photo' });
+await call('PUT', `/hiring/me/registrations/${fr.id}`, { data: { available_days: ['Monday'], notice: '24 hours', full_length_photo: [shot.id] } }, token);
+ok((await call('POST', `/hiring/me/registrations/${fr.id}/submit`, {}, token)).status === 200, 'free-path role form completed');
+ok((await call('POST', `/hiring/me/registrations/${fr.id}/checkout`, {}, token)).status === 409, 'checkout refused while monetization is off');
+ok((await call('POST', `/hiring/me/registrations/${fr.id}/activate-free`, {}, token)).status === 200, 'activated without payment');
+const waiting = (await call('GET', `/hiring/me/registrations/${fr.id}`, null, token)).data.registration;
+ok(waiting.status === 'under_verification' && waiting.totalCents === null, 'verification role waits for review', waiting.status);
+await call('POST', `/hiring/admin/registrations/${fr.id}/verify`, { approve: true }, at);
+const approved = (await call('GET', `/hiring/me/registrations/${fr.id}`, null, token)).data.registration;
+ok(approved.status === 'active' && approved.expiresAt, 'approved free registration becomes active', approved.status);
+await call('POST', `/hiring/admin/roles/${freeRole.id}/archive`, {}, at);
 
 console.log(`\nAll ${passed} checks passed.`);

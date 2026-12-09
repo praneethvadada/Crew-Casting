@@ -9,7 +9,7 @@ export interface Profile {
   data: Record<string, unknown>; completion: number; completedAt: string | null; emailVerified: boolean;
 }
 export interface Role {
-  id: string; slug: string; name: string; tagline: string; description: string; coverImageUrl: string; currency: string; feeCents: number;
+  id: string; slug: string; name: string; tagline: string; description: string; icon: string; currency: string; feeCents: number;
   renewalFeeCents: number | null; taxRateBps: number; taxLabel: string | null; validityValue: number; validityUnit: string; validityLabel: string;
   requiresVerification: boolean; requirements: string[]; expiringSoonDays: number;
   quote: { subtotalCents: number; discountCents: number; taxCents: number; totalCents: number };

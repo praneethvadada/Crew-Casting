@@ -1,8 +1,18 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError, audit, badRequest, clientIp, conflict, formatValidity, notFound, parse, quote, requireAdmin, type Db, type EventBus } from '@ccs/shared';
+import { isMonetized } from './admin.js';
 import { j, publishedSnapshot, slugKey } from './forms-repo.js';
 import { assertUsableImage, syncImageUrls } from './images.js';
+
+const NO_PRICE = { subtotalCents: 0, discountCents: 0, taxCents: 0, totalCents: 0 };
+
+/** What non-admin callers see: with monetization off, no amount leaves the server. */
+export function publicRoleDto(r: any, monetized: boolean) {
+  const dto = roleDto(r);
+  if (monetized) return dto;
+  return { ...dto, feeCents: 0, renewalFeeCents: null, taxRateBps: 0, discountType: 'none', discountValue: 0, discountEndsAt: null, quote: NO_PRICE, renewalQuote: NO_PRICE };
+}
 
 export function roleDto(r: any) {
   const pricing = {
@@ -12,6 +22,7 @@ export function roleDto(r: any) {
   return {
     id: r.id,
     slug: r.slug,
+    icon: r.icon ?? 'mask',
     name: r.name,
     tagline: r.tagline,
     description: r.description,
@@ -41,6 +52,8 @@ export function roleDto(r: any) {
 const roleInput = z.object({
   name: z.string().trim().min(2).max(80),
   slug: z.string().regex(/^[a-z0-9-]+$/).max(80).optional(),
+  /** Outline icon shown on the role's card (a name from the web app's icon set). */
+  icon: z.string().regex(/^[A-Za-z]+$/).max(30).optional(),
   tagline: z.string().max(160).nullish(),
   description: z.string().max(5000).nullish(),
   /** Cover photograph from the image library (rights-tracked). */
@@ -65,7 +78,7 @@ const roleInput = z.object({
 });
 
 const COLS: Record<string, [string, boolean?]> = {
-  name: ['name'], slug: ['slug'], tagline: ['tagline'], description: ['description'], coverImageId: ['cover_image_id'],
+  name: ['name'], slug: ['slug'], icon: ['icon'], tagline: ['tagline'], description: ['description'], coverImageId: ['cover_image_id'],
   imageAssetId: ['image_asset_id'], visibility: ['visibility'], requiresVerification: ['requires_verification'], sortOrder: ['sort_order'],
   formId: ['form_id'], requirements: ['requirements', true], currency: ['currency'], feeCents: ['fee_cents'], renewalFeeCents: ['renewal_fee_cents'],
   taxRateBps: ['tax_rate_bps'], taxLabel: ['tax_label'], discountType: ['discount_type'], discountValue: ['discount_value'],
@@ -81,7 +94,8 @@ export function registerRoleRoutes(app: FastifyInstance, db: Db, bus: EventBus) 
       const regs = (await db.query('SELECT id, role_id, status, expires_at FROM registrations WHERE user_id = $1', [req.auth.userId])).rows;
       mine = Object.fromEntries(regs.map((r) => [r.role_id, { id: r.id, status: r.status, expiresAt: r.expires_at }]));
     }
-    return { roles: rows.map((r) => ({ ...roleDto(r), myRegistration: mine[r.id] ?? null })) };
+    const monetized = await isMonetized(db);
+    return { roles: rows.map((r) => ({ ...publicRoleDto(r, monetized), myRegistration: mine[r.id] ?? null })) };
   });
 
   app.get('/roles/:slug', async (req) => {
@@ -91,7 +105,7 @@ export function registerRoleRoutes(app: FastifyInstance, db: Db, bus: EventBus) 
     const form = r.form_id ? await publishedSnapshot(db, r.form_id) : null;
     const reg = req.auth ? (await db.query('SELECT id, status, expires_at FROM registrations WHERE user_id = $1 AND role_id = $2', [req.auth.userId, r.id])).rows[0] : null;
     const stepTitles = form?.steps.filter((s) => s.enabled).map((s) => s.title) ?? [];
-    return { role: roleDto(r), formOutline: stepTitles, myRegistration: reg ? { id: reg.id, status: reg.status, expiresAt: reg.expires_at } : null };
+    return { role: publicRoleDto(r, await isMonetized(db)), formOutline: stepTitles, myRegistration: reg ? { id: reg.id, status: reg.status, expiresAt: reg.expires_at } : null };
   });
 
   /** What a role asks for: its published form outline including media requirements. */
@@ -101,7 +115,7 @@ export function registerRoleRoutes(app: FastifyInstance, db: Db, bus: EventBus) 
     if (!r) throw notFound('Casting role');
     const form = r.form_id ? await publishedSnapshot(db, r.form_id) : null;
     return {
-      role: roleDto(r),
+      role: publicRoleDto(r, await isMonetized(db)),
       steps: (form?.steps ?? []).filter((s) => s.enabled).map((s) => ({
         title: s.title,
         description: s.description,

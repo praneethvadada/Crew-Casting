@@ -12,7 +12,7 @@ export function ProfileGate({ completion }: { completion: number }) {
           <span className="eyebrow">Master Profile first</span>
           <h1 className="display-m">Complete your Master Profile to register for casting roles.</h1>
           <p className="lede">Every role registration reuses your Master Profile, so it needs to be complete first. You’re {completion}% of the way there.</p>
-          <Link to="/studio/profile" className="btn btn-gold" style={{ alignSelf: 'flex-start' }}>Continue my Master Profile <Icon name="arrow" size={18} /></Link>
+          <Link to="/studio/profile" className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>Continue my Master Profile <Icon name="arrow" size={18} /></Link>
         </div>
       </div>
     </div>

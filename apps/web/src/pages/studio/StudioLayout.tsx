@@ -6,15 +6,17 @@ import { Icon } from '../../components/Icon';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/format';
 import { useAsset, useNotifications, useProfile, useThreads } from '../../lib/queries';
+import { useMonetization } from '../../lib/monetization';
 
 const NAV = [
-  { to: '/studio', label: 'Home', icon: 'grid', end: true },
-  { to: '/studio/profile', label: 'My Profile', icon: 'user' },
-  { to: '/studio/roles', label: 'My Casting Roles', short: 'Roles', icon: 'layers', needsProfile: true },
+  { to: '/studio', label: 'Home', icon: 'home', end: true },
+  { to: '/studio/profile', label: 'My profile', short: 'Profile', icon: 'user' },
+  { to: '/studio/roles', label: 'My casting roles', short: 'Roles', icon: 'layers', needsProfile: true },
   { to: '/studio/messages', label: 'Messages', icon: 'mail' },
 ];
 
 export default function StudioLayout() {
+  const { on: paid } = useMonetization();
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
@@ -61,11 +63,11 @@ export default function StudioLayout() {
             </button>
             {menu && (
               <div className="menu-pop" role="menu">
-                <div style={{ padding: '12px 14px' }}><div className="title" style={{ fontSize: 22 }}>{name}</div><div className="muted xsmall">{user?.email}</div></div>
+                <div style={{ padding: '12px 14px' }}><div className="title">{name}</div><div className="muted xsmall">{user?.email}</div></div>
                 <hr />
                 <Link to="/studio/casting-profile" role="menuitem"><Icon name="eye" size={18} /> Preview my casting profile</Link>
                 <Link to="/studio/media" role="menuitem"><Icon name="image" size={18} /> My media</Link>
-                <Link to="/studio/payments" role="menuitem"><Icon name="receipt" size={18} /> Payments & receipts</Link>
+                {paid && <Link to="/studio/payments" role="menuitem"><Icon name="receipt" size={18} /> Payments & receipts</Link>}
                 <Link to="/studio/settings" role="menuitem"><Icon name="settings" size={18} /> Settings & privacy</Link>
                 <hr />
                 <button role="menuitem" onClick={async () => { await logout(); qc.clear(); nav('/'); }}><Icon name="logout" size={18} /> Sign out</button>
@@ -76,7 +78,7 @@ export default function StudioLayout() {
       </header>
       {user && !user.emailVerified && !loc.pathname.endsWith('verify-email') && (
         <div className="banner" role="status">
-          <span className="row gap-12"><Icon name="mail" size={20} /> Please verify your email address — it’s required before any payment.</span>
+          <span className="row gap-12"><Icon name="mail" size={20} /> Please verify your email address — it’s required before {paid ? 'any payment' : 'a registration can be activated'}.</span>
           <Link to="/studio/verify-email" className="btn btn-dark btn-xs">Verify email</Link>
         </div>
       )}
@@ -84,7 +86,7 @@ export default function StudioLayout() {
       <nav className="tabbar" aria-label="Studio">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}>
-            <Icon name={n.icon} size={22} />{n.short ?? n.label.replace('My ', '')}
+            <Icon name={n.icon} size={24} />{n.short ?? n.label}
             {n.to.endsWith('messages') && unreadMsgs > 0 && <span className="badge-dot">{unreadMsgs}</span>}
           </NavLink>
         ))}

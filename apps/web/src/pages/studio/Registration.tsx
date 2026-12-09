@@ -9,10 +9,14 @@ import { get, post, put } from '../../lib/api';
 import { date, dateTime, daysUntil, money, validity } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
 import type { Registration as Reg } from '../../lib/queries';
+import { useMonetization } from '../../lib/monetization';
 
 const EDITING = ['draft'];
 
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export default function Registration() {
+  const { on: paid } = useMonetization();
   const { id } = useParams();
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -32,7 +36,7 @@ export default function Registration() {
       context={{ role: role.slug }}
       upload={{ context: 'registration', registrationId: r.id }}
       railEyebrow="Role registration"
-      railTitle={<span>{role.name}<span className="muted" style={{ display: 'block', fontFamily: 'var(--font-ui)', fontSize: 15.5, fontWeight: 500, marginTop: 6 }}>{money(role.quote.totalCents, role.currency)} {role.currency} · {role.validityLabel}</span></span>}
+      railTitle={<span>{role.name}<span className="muted" style={{ display: 'block', fontFamily: 'var(--font-ui)', fontSize: 15.5, fontWeight: 500, marginTop: 6 }}>{paid && `${money(role.quote.totalCents, role.currency)} ${role.currency} · `}{role.validityLabel}</span></span>}
       onExit={() => { toast('Your progress is saved.'); nav('/studio/roles'); }}
       reviewTitle={`Review your ${role.name} registration`}
       onSave={(d, stepKey) => put<{ errors: Record<string, string> }>(`/hiring/me/registrations/${r.id}`, { data: d, stepKey })}
@@ -42,8 +46,8 @@ export default function Registration() {
         if (EDITING.includes(r.status)) nav(`/studio/registrations/${r.id}/payment`);
         else { toast('Your registration details were updated.'); setEditing(false); refetch(); }
       }}
-      submitLabel={EDITING.includes(r.status) ? 'Continue to payment' : 'Save changes'}
-      reviewIntro={<p className="lede">These {role.name.toLowerCase()} details and media are combined with your Master Profile to form your casting profile for this role. Edit any section before continuing to payment.</p>}
+      submitLabel={EDITING.includes(r.status) ? (paid ? 'Continue to payment' : 'Continue to activation') : 'Save changes'}
+      reviewIntro={<p className="lede">These {role.name.toLowerCase()} details and media are combined with your Master Profile to form your casting profile for this role. Edit any section before continuing.</p>}
     />
   );
 
@@ -71,9 +75,9 @@ export default function Registration() {
       </section>
       <div className="container role-body" style={{ paddingTop: 40 }}>
         <div className="stack gap-48">
-          {r.status === 'under_verification' && <div className="callout info"><Icon name="shield" /><span>Payment received. Our casting team is verifying your registration — you’ll be notified as soon as it’s active.</span></div>}
+          {r.status === 'under_verification' && <div className="callout info"><Icon name="shield" /><span>{paid ? 'Payment received. ' : ''}Our casting team is verifying your registration — you’ll be notified as soon as it’s active.</span></div>}
           {(r.status === 'form_completed' || r.status === 'payment_pending') && (
-            <div className="callout"><Icon name="card" /><div className="row between wrap gap-16 grow"><span>Your {role.name.toLowerCase()} details are complete. Pay the registration fee to activate.</span><Link to={`/studio/registrations/${r.id}/payment`} className="btn btn-gold btn-sm">Continue to payment</Link></div></div>
+            <div className="callout"><Icon name="card" /><div className="row between wrap gap-16 grow"><span>Your {role.name.toLowerCase()} details are complete. {paid ? 'Pay the registration fee to activate.' : 'Activate it to become visible to casting.'}</span><Link to={`/studio/registrations/${r.id}/payment`} className="btn btn-primary btn-sm">{paid ? 'Continue to payment' : 'Activate'}</Link></div></div>
           )}
           <section className="stack gap-16">
             <div className="row between wrap gap-12"><span className="eyebrow">Registration details</span>{r.status !== 'under_verification' && <button className="btn btn-outline btn-sm" onClick={() => setEditing(true)}><Icon name="edit" size={16} /> Update details</button>}</div>
@@ -92,7 +96,7 @@ export default function Registration() {
             <span className="eyebrow">History</span>
             <ol className="shotlist">
               {history.slice().reverse().map((h, k) => (
-                <li key={k}><span className="n" style={{ fontSize: 17 }}>{new Date(h.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span><div><strong style={{ fontSize: 21 }}>{h.note ?? h.to_status.replace(/_/g, ' ')}</strong><p>{dateTime(h.created_at)}</p></div></li>
+                <li key={k} className="dated"><span className="n">{new Date(h.created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</span><div><strong>{h.note ?? sentence(h.to_status.replace(/_/g, ' '))}</strong><p>{dateTime(h.created_at)}</p></div></li>
               ))}
             </ol>
           </section>
@@ -109,12 +113,12 @@ export default function Registration() {
           </div>
           {renewable && (
             <>
-              <div className="callout"><Icon name="refresh" size={18} /><span>Renew for {money(role.renewalQuote.totalCents, role.currency)} {role.currency} — {validity(role.validityValue, role.validityUnit).toLowerCase()} {r.status === 'expiring_soon' ? 'added to your current expiry date' : 'from today'}.</span></div>
-              <Link to={`/studio/registrations/${r.id}/payment?renew=1`} className="btn btn-gold btn-block">Renew registration</Link>
+              <div className="callout"><Icon name="refresh" size={18} /><span>Renew for {paid && `${money(role.renewalQuote.totalCents, role.currency)} ${role.currency} — `}{validity(role.validityValue, role.validityUnit).toLowerCase()} {r.status === 'expiring_soon' ? 'added to your current expiry date' : 'from today'}.</span></div>
+              <Link to={`/studio/registrations/${r.id}/payment?renew=1`} className="btn btn-primary btn-block">Renew registration</Link>
             </>
           )}
           {active && <Link to="/studio/casting-profile" className="btn btn-outline btn-block"><Icon name="eye" size={16} /> See how casting sees you</Link>}
-          {periods.length > 0 && <p className="muted">{periods.length} paid term{periods.length === 1 ? '' : 's'} on record.</p>}
+          {paid && periods.length > 0 && <p className="muted">{periods.length} paid term{periods.length === 1 ? '' : 's'} on record.</p>}
           {['form_completed', 'payment_pending'].includes(r.status) && <button className="btn btn-ghost btn-sm" onClick={() => setCancel(true)}>Cancel registration</button>}
         </aside>
       </div>

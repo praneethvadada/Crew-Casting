@@ -106,7 +106,7 @@ The brief requires that only client-owned, commissioned, properly licensed or ap
 
   Pages fall back to typographic layouts instead.
 - **Audit:** all library changes are audited (`admin.image_*`, `admin.site_image_changed`).
-- **Current state:** the seeded imagery is Unsplash placeholder photography with no model or property releases. It is flagged for replacement before launch.
+- **Current state:** the current theme shows no website photographs. The earlier Unsplash placeholders were archived (migration 005). If photographs are used again, they must come from this library with a complete rights record.
 
 ## Rich text and exports
 - Rich-text answers are stored as an escaped markdown subset and rendered escape-first, so user input can't inject markup or scripts into admin or casting screens. Only `http(s)` and `mailto` links survive.
@@ -141,3 +141,9 @@ See **STATUS.md → P0/P1**:
 - off-site encrypted backups;
 - monitoring and alerting on auth failures;
 - automating deletion requests.
+
+## Preview on the domain (2026-12-02)
+The test-data preview is now reachable at `https://canadacastingstudio.com` with a Let's Encrypt certificate, so passwords no longer travel unencrypted. It is still not production: `COOKIE_SECURE=false`, `DATA_RESIDENCY_CHECK=off`, mock payments, a test mailbox and media stored on the server outside Canada. No real personal data should be entered. The admin password was shared in a chat during setup and should be changed from the admin account settings. See [11-deployment.md](11-deployment.md#preview-on-the-real-domain-https).
+
+## Site passcode (2026-12-03)
+Optional `SITE_PASSCODE`, enforced by the gateway: an httpOnly `ccs_site` cookie holding an HMAC of the passcode. Changing the passcode locks every browser again. Guessing is limited to 5 attempts per minute per IP and 30 wrong guesses per minute overall. It only keeps casual visitors out: a short numeric code is weak, the static web files are still downloadable, and it does not replace account sign-in.

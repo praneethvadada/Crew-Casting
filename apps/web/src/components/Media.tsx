@@ -57,7 +57,7 @@ export function Lightbox({ asset, onClose }: { asset: Asset | null; onClose: () 
         {asset.category === 'image' && <img src={asset.variants?.large ?? asset.url} alt={asset.label ?? ''} />}
         {asset.category === 'video' && <div style={{ width: 'min(1200px, 100%)' }}><VideoPlayer asset={asset} autoPlay /></div>}
         {asset.category === 'pdf' && asset.url && <iframe src={asset.url} title={asset.filename} />}
-        {asset.category === 'document' && <div className="empty"><Icon name="doc" size={40} /><p>Preview is not available for this document type.</p>{asset.downloadUrl && <a className="btn btn-gold" href={asset.downloadUrl}>Download {asset.extension.toUpperCase()}</a>}</div>}
+        {asset.category === 'document' && <div className="empty"><Icon name="doc" size={40} /><p>Preview is not available for this document type.</p>{asset.downloadUrl && <a className="btn btn-primary" href={asset.downloadUrl}>Download {asset.extension.toUpperCase()}</a>}</div>}
       </div>
     </div>
   );

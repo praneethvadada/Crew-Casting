@@ -5,9 +5,11 @@ import { useDocumentTitle } from '../../lib/hooks';
 import { useMyRegistrations, useProfile, useRoles } from '../../lib/queries';
 import { ProfileGate } from './ProfileGate';
 import { RegPass } from './RegPass';
+import { useMonetization } from '../../lib/monetization';
 
 /** My Casting Roles — every registration listed separately, then the roles not yet registered. */
 export default function Registrations() {
+  const { on: paid } = useMonetization();
   useDocumentTitle('My casting roles');
   const profile = useProfile();
   const roles = useRoles();
@@ -24,9 +26,9 @@ export default function Registrations() {
         <div className="stack">
           <span className="eyebrow">My casting roles</span>
           <h1 className="display-l">One profile. <span className="italic accent">Every role.</span></h1>
-          <p className="lede">Each role is its own registration — with its own information, media, payment and expiry date. Your Master Profile is shared across all of them.</p>
+          <p className="lede">Each role is its own registration — with its own information, media{paid ? ', payment' : ''} and expiry date. Your Master Profile is shared across all of them.</p>
         </div>
-        <Link to="/studio/register" className="btn btn-gold"><Icon name="plus" size={18} /> Register for another role</Link>
+        <Link to="/studio/register" className="btn btn-primary"><Icon name="plus" size={18} /> Register for another role</Link>
       </div>
       {mine.length > 0 && (
         <section style={{ marginBottom: 64 }}>

@@ -1,9 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { STATUS } from '../lib/format';
+import { useMonetization } from '../lib/monetization';
 import { Icon } from './Icon';
 
+/** Wording used while monetization is off. */
+const FREE_LABELS: Record<string, string> = { form_completed: 'Awaiting activation', payment_pending: 'Awaiting activation', paid: 'Submitted' };
+
 export function Status({ status, label }: { status: string; label?: string }) {
-  const s = STATUS[status] ?? { label: status.replace(/_/g, ' '), tone: 'neutral' as const };
+  const { on: paid } = useMonetization();
+  const base = STATUS[status] ?? { label: status.replace(/_/g, ' '), tone: 'neutral' as const };
+  const s = !paid && FREE_LABELS[status] ? { ...base, label: FREE_LABELS[status] } : base;
   return <span className={`status ${s.tone}`}>{label ?? s.label}</span>;
 }
 
@@ -15,7 +21,7 @@ export function PageLoading() {
   return <div className="page-loading"><Spinner size={26} /></div>;
 }
 
-/** Photograph with a camera focus-pull as it loads. */
+/** A photograph the person uploaded (headshot, gallery): fades in as it loads. */
 export function Photo({ src, alt = '', className, style, children, shade, priority }: { src?: string | null; alt?: string; className?: string; style?: React.CSSProperties; children?: ReactNode; shade?: boolean; priority?: boolean }) {
   const [loaded, setLoaded] = useState(false);
   return (
@@ -83,9 +89,8 @@ export function Ring({ value, size = 88, stroke = 3, label }: { value: number; s
   return (
     <div className="ring" style={{ width: size, height: size }} aria-label={label ?? `${value}% complete`}>
       <svg width={size} height={size}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sand)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#ringGold)" strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} strokeLinecap="round" style={{ transition: 'stroke-dashoffset 1.2s var(--ease)' }} />
-        <defs><linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dcb565" /><stop offset=".5" stopColor="#c49339" /><stop offset="1" stopColor="#a8791f" /></linearGradient></defs>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--green-soft)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--green)" strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} strokeLinecap="round" style={{ transition: 'stroke-dashoffset 1s var(--ease)' }} />
       </svg>
       <span className="val num" style={{ fontSize: Math.max(18, size * 0.26) }}>{value}<span style={{ fontSize: '0.55em' }}>%</span></span>
     </div>
@@ -95,7 +100,7 @@ export function Ring({ value, size = 88, stroke = 3, label }: { value: number; s
 export function Empty({ icon = 'film', title, children, action }: { icon?: string; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
-      <Icon name={icon} size={36} stroke={1.3} />
+      <Icon name={icon} size={64} stroke={1.6} />
       <div className="display-s">{title}</div>
       {children && <p style={{ maxWidth: 480 }}>{children}</p>}
       {action}
@@ -113,7 +118,7 @@ export function Confirm({ open, title, body, confirmLabel = 'Confirm', danger, o
   return (
     <Modal open={open} onClose={onClose} title={title} footer={<>
       <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-      <button className={`btn ${danger ? 'btn-danger' : 'btn-gold'}`} onClick={onConfirm} disabled={busy}>{busy ? <Spinner size={14} /> : confirmLabel}</button>
+      <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>{busy ? <Spinner size={14} /> : confirmLabel}</button>
     </>}>
       <div className="muted">{body}</div>
     </Modal>

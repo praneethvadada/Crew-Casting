@@ -7,13 +7,21 @@ import {
 import { completion, validateSubmission, type FormSnapshot, type MediaInfo } from '@ccs/shared/form-engine';
 import { publishedSnapshot, versionSnapshot } from './forms-repo.js';
 import { activate, effectiveStatus, transition } from './lifecycle.js';
-import { roleDto } from './roles.js';
+import { isMonetized } from './admin.js';
+import { publicRoleDto, roleDto } from './roles.js';
 import { config } from '../config.js';
 
 export interface Clients { account: ServiceClient; payment: ServiceClient; media: ServiceClient }
 
 const EDITABLE = ['draft', 'form_completed', 'payment_pending', 'active', 'expiring_soon', 'expired'];
 const MEDIA_TYPES = new Set(['image', 'images', 'video', 'videos', 'pdf', 'pdfs', 'document', 'documents', 'media']);
+
+/** The talent's own view of a registration: with monetization off, no amounts. */
+function ownDto(g: any, role: any, monetized: boolean) {
+  const dto = registrationDto(g, role);
+  if (monetized) return dto;
+  return { ...dto, totalCents: null, currency: null, role: role ? publicRoleDto(role, false) : dto.role };
+}
 
 export function registrationDto(g: any, role?: any) {
   return {
@@ -86,7 +94,8 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     const rows = (await db.query(`SELECT g.* FROM registrations g WHERE g.user_id = $1 ORDER BY g.created_at`, [auth.userId])).rows;
     const roles = (await db.query('SELECT * FROM roles WHERE id = ANY($1::uuid[])', [rows.map((r) => r.role_id)])).rows;
     const byId = new Map(roles.map((r) => [r.id, r]));
-    return { registrations: rows.map((g) => registrationDto(g, byId.get(g.role_id))) };
+    const monetized = await isMonetized(db);
+    return { registrations: rows.map((g) => ownDto(g, byId.get(g.role_id), monetized)) };
   });
 
   app.post('/me/registrations', async (req, reply) => {
@@ -107,9 +116,9 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     if (existing) {
       if (existing.status === 'cancelled') {
         const g = await transition(db, existing, 'draft', { actorId: auth.userId, note: 'Registration restarted', extraSql: 'form_version_id = $3', extraParams: [form.versionId] });
-        return { registration: registrationDto(g, role) };
+        return { registration: ownDto(g, role, await isMonetized(db)) };
       }
-      return { registration: registrationDto(existing, role) };
+      return { registration: ownDto(existing, role, await isMonetized(db)) };
     }
     const g = (await db.query(
       `INSERT INTO registrations (user_id, role_id, form_version_id) VALUES ($1,$2,$3) RETURNING *`,
@@ -117,7 +126,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     )).rows[0];
     await db.query(`INSERT INTO registration_events (registration_id, to_status, actor_id, note) VALUES ($1,'draft',$2,'Registration started')`, [g.id, auth.userId]);
     await bus.publish('RoleRegistrationStarted', { registrationId: g.id, userId: auth.userId, roleId });
-    return reply.status(201).send({ registration: registrationDto(g, role) });
+    return reply.status(201).send({ registration: ownDto(g, role, await isMonetized(db)) });
   });
 
   app.get('/me/registrations/:id', async (req) => {
@@ -126,7 +135,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     const form = await formFor(g, role);
     const history = (await db.query('SELECT from_status, to_status, note, created_at FROM registration_events WHERE registration_id = $1 ORDER BY id', [g.id])).rows;
     const periods = (await db.query('SELECT starts_at, ends_at, amount_cents, currency, is_renewal FROM registration_periods WHERE registration_id = $1 ORDER BY starts_at', [g.id])).rows;
-    return { registration: registrationDto(g, role), form, history, periods };
+    return { registration: ownDto(g, role, await isMonetized(db)), form, history, periods };
   });
 
   app.put('/me/registrations/:id', async (req) => {
@@ -141,7 +150,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     const res = validateSubmission(form, merged, { mode: 'partial', stepKey: body.stepKey, media, context: ctx });
     const pct = completion(form, res.clean, ctx);
     const u = (await db.query('UPDATE registrations SET data = $2, completion = $3, updated_at = now() WHERE id = $1 RETURNING *', [g.id, res.clean, pct])).rows[0];
-    return { registration: registrationDto(u, role), errors: res.errors };
+    return { registration: ownDto(u, role, await isMonetized(db)), errors: res.errors };
   });
 
   app.post('/me/registrations/:id/submit', async (req) => {
@@ -154,7 +163,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     if (!res.valid) throw new AppError('VALIDATION_FAILED', 'Please complete the highlighted information', { fields: res.errors });
     let u = (await db.query('UPDATE registrations SET completion = 100, submitted_at = now(), updated_at = now() WHERE id = $1 RETURNING *', [g.id])).rows[0];
     if (g.status === 'draft') u = await transition(db, u, 'form_completed', { actorId: auth.userId, note: 'Registration form completed' });
-    return { registration: registrationDto(u, role) };
+    return { registration: ownDto(u, role, await isMonetized(db)) };
   });
 
   /** Creates a payment for the role's *current* configured price and returns the checkout. */
@@ -168,6 +177,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     }
     if (renewal && status === 'active') throw badRequest('Renewal opens when your registration is close to expiry');
     if (role.status !== 'published') throw new AppError('CONFLICT', 'Registration for this role is currently closed');
+    if (!(await isMonetized(db))) throw new AppError('CONFLICT', 'Payments are turned off. Activate your registration instead.');
 
     // The master profile must be complete before any registration can be paid for.
     const { profiles } = await c.account.post<{ profiles: { completion: number }[] }>('/internal/profiles/batch', { userIds: [auth.userId], viewer: 'owner' });
@@ -211,18 +221,51 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     return { payment, quote: q };
   });
 
-  /** Free roles (fee 0) activate without a payment provider round-trip. */
+  /**
+   * Activates or renews without a payment: when monetization is off, or the role's fee is 0.
+   * Roles that require verification still go to review first.
+   */
   app.post('/me/registrations/:id/activate-free', async (req) => {
     const auth = requireAuth(req);
     const { g, role } = await loadOwn(auth, (req.params as any).id);
-    if (role.fee_cents !== 0) throw badRequest('This role requires payment');
-    if (g.status !== 'form_completed') throw new AppError('CONFLICT', 'Complete the registration form first');
-    const now = new Date();
-    const end = addValidity(now, role.validity_value, role.validity_unit);
+    const monetized = await isMonetized(db);
+    if (monetized && role.fee_cents !== 0) throw badRequest('This role requires payment');
+    if (role.status !== 'published') throw new AppError('CONFLICT', 'Registration for this role is currently closed');
+
+    // The master profile must be complete, exactly as for a paid registration.
+    const { profiles } = await c.account.post<{ profiles: { completion: number }[] }>('/internal/profiles/batch', { userIds: [auth.userId], viewer: 'owner' });
+    if (!profiles[0] || profiles[0].completion < 100) {
+      throw new AppError('UNPROCESSABLE', 'Please complete your Master Profile before registering', { reason: 'profile_incomplete' });
+    }
+
     await withTx(db, async (tx) => {
-      const paid = await transition(tx, g, 'payment_pending', { extraSql: 'validity_value = $3, validity_unit = $4, total_cents = 0, currency = $5', extraParams: [role.validity_value, role.validity_unit, role.currency] });
-      const p2 = await transition(tx, paid, 'paid', { note: 'No fee required' });
-      await activate(tx, bus, { ...p2, role_name: role.name }, now, end, auth.userId);
+      const cur = (await tx.query('SELECT * FROM registrations WHERE id = $1 FOR UPDATE', [g.id])).rows[0];
+      const status = effectiveStatus(cur, role.expiring_soon_days);
+      const renewal = status === 'expiring_soon' || status === 'expired';
+      const fresh = cur.status === 'form_completed' || (!monetized && cur.status === 'payment_pending');
+      if (!renewal && !fresh) throw new AppError('CONFLICT', status === 'active' ? 'Renewal opens when your registration is close to expiry' : 'Complete the registration form first');
+
+      const now = new Date();
+      const snapshot = 'validity_value = $3, validity_unit = $4, total_cents = 0, currency = $5, current_payment_id = NULL, pending_is_renewal = false';
+      const params = [role.validity_value, role.validity_unit, role.currency];
+
+      if (renewal) {
+        // Extend from the current expiry if it is still ahead, so no time is lost.
+        const from = cur.expires_at && new Date(cur.expires_at) > now ? new Date(cur.expires_at) : now;
+        const end = addValidity(from, role.validity_value, role.validity_unit);
+        await transition(tx, cur, 'active', { actorId: auth.userId, note: 'Registration renewed', extraSql: `${snapshot}, expires_at = $6`, extraParams: [...params, end] });
+        await bus.publish('RoleActivated', { registrationId: cur.id, userId: cur.user_id, roleId: role.id, roleName: role.name, expiresAt: end.toISOString() });
+        return;
+      }
+
+      const pending = await transition(tx, cur, 'payment_pending', { extraSql: snapshot, extraParams: params });
+      const paid = await transition(tx, pending, 'paid', { note: 'No fee required' });
+      if (role.requires_verification) {
+        await transition(tx, paid, 'under_verification', { note: 'Awaiting profile verification' });
+        await bus.publish('RegistrationVerificationRequired', { registrationId: cur.id, userId: cur.user_id, roleName: role.name });
+        return;
+      }
+      await activate(tx, bus, { ...paid, role_name: role.name }, now, addValidity(now, role.validity_value, role.validity_unit), auth.userId);
     });
     return { ok: true };
   });
@@ -232,7 +275,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
     const { g, role } = await loadOwn(auth, (req.params as any).id);
     if (!['draft', 'form_completed', 'payment_pending'].includes(g.status)) throw new AppError('CONFLICT', 'Paid registrations cannot be cancelled here. Please contact support.');
     const u = await transition(db, g, 'cancelled', { actorId: auth.userId, note: 'Cancelled by user' });
-    return { registration: registrationDto(u, role) };
+    return { registration: ownDto(u, role, await isMonetized(db)) };
   });
 
   // ── Admin ─────────────────────────────────────────────────────────────────

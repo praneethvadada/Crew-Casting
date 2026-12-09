@@ -1,78 +1,67 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   Canada Casting Studio — design tokens (v3, "Pearl Cinema")
-   Pearl White + Warm Ivory · Champagne Gold as a refined accent · restrained
-   Muted Burgundy · Warm Taupe. Bright throughout — there is no dark theme.
-   Type: DM Serif Display (editorial headings) + Manrope (interface & body).
+   Canada Casting Studio — design tokens (v4, "Fresh green")
+   White surfaces, soft green washes, one confident green for actions, rounded
+   cards with hairline borders and outline icons. Bright throughout — there is
+   no dark theme. Type: Inter. Body text is never below 17px, labels never
+   below 14px.
    ────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Foundation (brief palette) */
-  --pearl: #fcfbf7;          /* primary background */
-  --ivory: #f6f0e5;          /* warm ivory — alternate sections, sidebars, table heads */
-  --sand: #ece3d3;           /* image placeholders, skeletons */
+  /* Brand green */
+  --green: #4f7a3a;          /* actions, active states, icons */
+  --green-hover: #426830;    /* pressed / hover on solid green */
+  --green-deep: #3a5e2a;     /* green for TEXT on white (AA) */
+  --green-soft: #dcebcd;     /* icon circles, avatars, selected backgrounds */
+  --green-tint: #eaf3e2;     /* hover and selected rows */
+  --green-wash: #f5f8f2;     /* alternate sections, table heads, sidebars */
+
+  /* Surfaces */
   --white: #ffffff;
-  --cream: var(--ivory);     /* legacy alias */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: var(--green-wash);
 
-  /* Brand */
-  --gold: #c89b3c;           /* Champagne Gold — rules, marks, primary buttons */
-  --gold-soft: #d6b66a;      /* Soft Gold — hover, highlights */
-  --gold-deep: #8c6a22;      /* gold for small TEXT (the brief gold is below AA contrast for text) */
-  --gold-light: var(--gold-soft);
-  --gold-wash: #faf4e6;
-
-  /* Accent — used sparingly: emphasis, selected states, key moments */
-  --burgundy: #7a3540;
-  --burgundy-wash: #f5e9ea;
-  --oxblood: var(--burgundy); /* legacy alias */
-
-  /* Neutral */
-  --taupe: #81796d;          /* Warm Taupe — borders, icons, large secondary text */
-  --ink: #2a2520;            /* warm near-black for text only (never a background) */
-  --ink-2: #4d463e;
-  --ink-3: #6b6358;          /* muted text, AA on pearl */
+  /* Text */
+  --ink: #1c1f1b;            /* headings and body */
+  --ink-2: #3f453d;
+  --ink-3: #636a60;          /* muted text, AA on white and on the wash */
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --text-muted: var(--ink-3);
+  --accent-text: var(--green-deep);
 
   /* Lines */
-  --line: #e7dfd1;
-  --line-strong: #d3c7b3;
+  --line: #e6e9e2;
+  --line-strong: #cfd6c8;
+  --border: var(--line);
+  --border-strong: var(--line-strong);
 
-  /* Status */
-  --ok: #2f6b4a; --ok-bg: #e7f1ea;
-  --warn: #8a5a0b; --warn-bg: #f8eed7;
-  --danger: #a3342a; --danger-bg: #f8e6e2;
-  --info: #2c577f; --info-bg: #e5edf5;
+  /* Status (text on a matching soft background) */
+  --ok: #0f6b32;     --ok-bg: #d9f2e1;
+  --warn: #8a5a0b;   --warn-bg: #fbefd3;
+  --danger: #a3342a; --danger-bg: #fbe5e1;
+  --info: #1f5a8a;   --info-bg: #e3eefa;
 
-  --font-display: 'DM Serif Display', 'Iowan Old Style', Georgia, serif;
-  --font-caps: var(--font-display);
-  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Type */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-ui);
+  --font-caps: var(--font-ui);
 
-  /* Restrained corners and shadows: structure comes from rules and space. */
-  --r-sm: 2px;
-  --r: 4px;
-  --r-lg: 6px;
-  --shadow-soft: 0 1px 2px rgba(42, 37, 32, 0.05);
-  --shadow-lift: 0 18px 44px -22px rgba(42, 37, 32, 0.28);
-  --shadow-photo: none;
+  /* Shape: generous corners on cards, rounded controls, hairline borders. */
+  --r-sm: 10px;
+  --r: 16px;
+  --r-lg: 22px;
+  --r-control: 12px;
+  --shadow-soft: 0 1px 2px rgba(28, 31, 27, 0.04);
+  --shadow-lift: 0 16px 40px -20px rgba(28, 31, 27, 0.28);
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
   --ease-cut: cubic-bezier(0.77, 0, 0.18, 1);
 
   --gutter: clamp(20px, 4.5vw, 72px);
-  --maxw: 1380px;
-  --header-h: 84px;
+  --maxw: 1280px;
+  --header-h: 76px;
 
-  /* Contextual */
-  --bg: var(--pearl);
-  --surface: var(--white);
-  --surface-2: var(--ivory);
-  --text: var(--ink);
-  --text-2: var(--ink-2);
-  --text-muted: var(--ink-3);
-  --border: var(--line);
-  --border-strong: var(--line-strong);
-  --accent-text: var(--gold-deep);
-  --focus: var(--gold);
+  --focus: var(--green);
   --input-bg: var(--white);
 
   color-scheme: light;
 }
-
-/* Legacy class names kept so older markup stays bright. */
-.theme-dark, .theme-paper { }

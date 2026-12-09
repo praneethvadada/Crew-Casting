@@ -13,25 +13,6 @@ export interface SeedSection { title: string; description?: string; conditions?:
 export interface SeedStep { title: string; description?: string; sections: SeedSection[] }
 export interface SeedForm { name: string; kind: 'master_profile' | 'role_registration'; description?: string; steps: SeedStep[] }
 
-/**
- * Temporary design imagery (Unsplash). Seeded into the image library as
- * PLACEHOLDERS: shown in development and staging only, never in production,
- * and flagged in Admin → Imagery & rights until replaced with client-owned or
- * properly licensed photography.
- */
-const IMG = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1800&q=80`;
-export const PLACEHOLDER_RIGHTS = {
-  license_type: 'Unsplash License — temporary design placeholder',
-  copyright_owner: 'Individual photographer via Unsplash',
-  usage_restrictions: 'Design placeholder only. Unsplash provides no model or property releases. Replace with client-owned, commissioned or properly licensed photography before launch.',
-};
-/** The three homepage photographs (brief: few, meaningful, cinematic). */
-export const SITE_PLACEHOLDERS: { key: string; title: string; url: string; alt: string }[] = [
-  { key: 'home.hero', title: 'Homepage — portrait (placeholder)', url: IMG('photo-1517462964-21fdcec3f25b'), alt: 'Portrait of a performer in natural light' },
-  { key: 'home.feature', title: 'Homepage — slate on set (placeholder)', url: IMG('photo-1515634928627-2a4e0dae3ddf'), alt: 'A clapperboard marks a take on a bright film set' },
-  { key: 'home.closing', title: 'Homepage — soundstage (placeholder)', url: IMG('photo-1612544409025-e1f6a56c1152'), alt: 'A film crew working on a lit soundstage' },
-];
-
 const PROVINCES = ['Alberta', 'British Columbia', 'Manitoba', 'New Brunswick', 'Newfoundland and Labrador', 'Nova Scotia', 'Ontario', 'Prince Edward Island', 'Quebec', 'Saskatchewan', 'Northwest Territories', 'Nunavut', 'Yukon'];
 const IMAGE_RULES = { accept: ['jpg', 'jpeg', 'png', 'webp'], maxSizeMb: 15 };
 const VIDEO_RULES = { accept: ['mp4', 'mov'], maxSizeMb: 500 };
@@ -172,15 +153,15 @@ const availabilityStep: SeedStep = {
 };
 
 export interface SeedRole {
-  slug: string; name: string; tagline: string; description: string; cover: string; feeCents: number; validity: [number, 'day' | 'month' | 'year'];
+  slug: string; icon: string; name: string; tagline: string; description: string; feeCents: number; validity: [number, 'day' | 'month' | 'year'];
   requiresVerification?: boolean; requirements: string[]; form: SeedForm;
 }
 
 export const ROLES: SeedRole[] = [
   {
-    slug: 'principal-actor', name: 'Principal Actor', tagline: 'Leading and speaking roles for film, series and commercials.',
+    slug: 'principal-actor', icon: 'mask', name: 'Principal Actor', tagline: 'Leading and speaking roles for film, series and commercials.',
     description: 'For performers pursuing principal and speaking roles. Casting directors review your reels, self-tapes and credits alongside your master profile.',
-    cover: IMG('photo-1622977531769-69b95e953e35'), feeCents: 30000, validity: [12, 'month'],
+    feeCents: 30000, validity: [12, 'month'],
     requirements: ['Acting reel or self-tape', 'Training and credits', 'Availability'],
     form: {
       name: 'Principal Actor Registration', kind: 'role_registration',
@@ -201,9 +182,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'dancer', name: 'Dancer', tagline: 'Featured and ensemble dance for screen and stage.',
+    slug: 'dancer', icon: 'music', name: 'Dancer', tagline: 'Featured and ensemble dance for screen and stage.',
     description: 'From ensemble numbers to featured choreography. Tell us your styles and show us how you move.',
-    cover: IMG('photo-1758529224553-25c4d24de9dd'), feeCents: 20000, validity: [6, 'month'],
+    feeCents: 20000, validity: [6, 'month'],
     requirements: ['Dance styles', 'Dance videos', 'Certifications (optional)'],
     form: {
       name: 'Dancer Registration', kind: 'role_registration',
@@ -229,9 +210,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'side-character', name: 'Side Character', tagline: 'Supporting and character roles with personality.',
+    slug: 'side-character', icon: 'userStar', name: 'Side Character', tagline: 'Supporting and character roles with personality.',
     description: 'The friend, the rival, the shopkeeper who steals the scene. Character performers with range and presence.',
-    cover: IMG('photo-1606143412458-acc5f86de897'), feeCents: 15000, validity: [12, 'month'],
+    feeCents: 15000, validity: [12, 'month'],
     requirements: ['Character types', 'Character photos'],
     form: {
       name: 'Side Character Registration', kind: 'role_registration',
@@ -248,9 +229,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'fighter', name: 'Fighter', tagline: 'Trained martial artists and fight performers.',
+    slug: 'fighter', icon: 'swords', name: 'Fighter', tagline: 'Trained martial artists and fight performers.',
     description: 'For trained fighters and martial artists who can deliver safe, camera-ready fight performance.',
-    cover: IMG('photo-1552072092-7f9b8d63efcb'), feeCents: 25000, validity: [12, 'month'],
+    feeCents: 25000, validity: [12, 'month'],
     requirements: ['Disciplines & training', 'Certifications', 'Action videos'],
     form: {
       name: 'Fighter Registration', kind: 'role_registration',
@@ -275,9 +256,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'background-artist', name: 'Background Artist', tagline: 'The faces that make every scene real.',
+    slug: 'background-artist', icon: 'users', name: 'Background Artist', tagline: 'The faces that make every scene real.',
     description: 'Background performers bring every world to life. Flexible availability and wardrobe go a long way.',
-    cover: IMG('photo-1781460470077-0dbf06be67b1'), feeCents: 10000, validity: [12, 'month'],
+    feeCents: 10000, validity: [12, 'month'],
     requirements: ['Availability', 'Wardrobe', 'Full-length photo'],
     form: {
       name: 'Background Artist Registration', kind: 'role_registration',
@@ -296,9 +277,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'senior-artist', name: 'Senior Artist', tagline: 'Experience, gravitas and a lifetime of character.',
+    slug: 'senior-artist', icon: 'armchair', name: 'Senior Artist', tagline: 'Experience, gravitas and a lifetime of character.',
     description: 'Seasoned performers bring depth no one else can. We welcome senior artists at every stage of their career.',
-    cover: IMG('photo-1728932976150-7e81ef17e734'), feeCents: 15000, validity: [12, 'month'],
+    feeCents: 15000, validity: [12, 'month'],
     requirements: ['Career highlights', 'Recent photos'],
     form: {
       name: 'Senior Artist Registration', kind: 'role_registration',
@@ -319,9 +300,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'body-double', name: 'Body Double', tagline: 'Precise physical matches for principal talent.',
+    slug: 'body-double', icon: 'userSquare', name: 'Body Double', tagline: 'Precise physical matches for principal talent.',
     description: 'Doubles and stand-ins matched to principal performers. Accurate measurements and reference photos are essential.',
-    cover: IMG('photo-1565538534766-87c0206acfef'), feeCents: 17500, validity: [12, 'month'],
+    feeCents: 17500, validity: [12, 'month'],
     requirements: ['Measurements', 'Front, side and back reference photos'],
     form: {
       name: 'Body Double Registration', kind: 'role_registration',
@@ -348,9 +329,9 @@ export const ROLES: SeedRole[] = [
     },
   },
   {
-    slug: 'stunt-performer', name: 'Stunt Performer', tagline: 'Precision, safety and nerve under the lights.',
+    slug: 'stunt-performer', icon: 'flame', name: 'Stunt Performer', tagline: 'Precision, safety and nerve under the lights.',
     description: 'Professional stunt performers. Registrations are verified by our team before activation for safety.',
-    cover: IMG('photo-1548424190-a2c9ac440def'), feeCents: 27500, validity: [12, 'month'], requiresVerification: true,
+    feeCents: 27500, validity: [12, 'month'], requiresVerification: true,
     requirements: ['Stunt credits', 'Safety certifications', 'Stunt reel', 'Team verification'],
     form: {
       name: 'Stunt Performer Registration', kind: 'role_registration',

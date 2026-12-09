@@ -49,8 +49,8 @@ export default function Imagery() {
   return (
     <AdminPage
       title="Imagery & rights"
-      intro="Every photograph on the website comes from this library, with the evidence that we may use it. Placeholders are never shown in production, and images whose licence has expired stop showing automatically."
-      actions={<button className="btn btn-gold btn-sm" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Add image</button>}
+      intro="The current design shows no photographs on the website, so nothing here appears on the public pages. The library is kept for later: every image still needs its rights recorded, and images whose licence has expired stop showing automatically."
+      actions={<button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Add image</button>}
     >
       <ErrorNote error={error} />
       {s && (
@@ -63,7 +63,7 @@ export default function Imagery() {
       )}
 
       <section className="a-card" style={{ marginBottom: 32 }}>
-        <header><h2>Website photographs</h2><span className="muted small">The homepage uses at most three photographs.</span></header>
+        <header><h2>Website photograph slots</h2><span className="muted small">Not used by the current design.</span></header>
         <div className="slot-list">
           {slots.data?.slots.map((slot) => (
             <div className="slot" key={slot.key}>

@@ -30,13 +30,13 @@ The owner asked for the documents to be updated **every time** work is done. In 
 Docs must describe the code as it actually is.
 
 ## Non-negotiables
-- **Design ("Pearl Cinema"):**
-  - Pearl White / Warm Ivory with Champagne Gold as a restrained accent, and Muted Burgundy only for emphasis and selected states.
-  - DM Serif Display + Manrope; body text ≥ 17px, labels ≥ 14px; sentence case.
-  - **No dark theme anywhere.** No tiny uppercase labels, pills, card grids, glassmorphism or decorative gradients.
-  - Few photographs: the homepage has at most three, and lists are typographic.
+- **Design ("Fresh green"):**
+  - White pages with soft green washes, one green (`#4f7a3a`) for actions and active states, rounded cards with hairline borders, and outline icons in soft green circles. Status uses soft rounded badges.
+  - Inter only; body text ≥ 17px, labels ≥ 14px; sentence case.
+  - **No dark theme anywhere.** No tiny uppercase labels, glassmorphism or decorative gradients.
+  - **No website photographs.** Pages are built from type, cards and icons; the only images are people's own uploads (headshots, galleries). Each casting role has an admin-chosen icon instead of a cover photo.
   - See `docs/10-frontend.md`.
-- **Images:** every photograph comes from Admin → Imagery & rights, with a rights record. Never hard-code image URLs in the web app. Placeholders never show in production.
+- **Images:** the website shows no stock or decorative photographs. The admin image library (Admin → Imagery & rights, with rights records) is kept for later use; if a photograph is ever shown again it must come from there. Never hard-code image URLs in the web app.
 - **Flow order:** signup → Master Profile (must be 100%) → register as → requirements → role form + media → review → payment → active. Registration is blocked server-side until the profile is complete.
 - **Logo:** use only the official artwork (`infra/brand/ccs-logo-source.png` → `node infra/scripts/brand-assets.cjs apps/web/public/brand`). Never redraw or reinterpret it.
 - **Configuration:** everything is admin-configurable (roles, forms, prices, validity). Nothing is hard-coded.

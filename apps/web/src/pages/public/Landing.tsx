@@ -1,14 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { SitePhoto } from '../../components/Editorial';
-import { Icon } from '../../components/Icon';
+import { Icon, IconTile } from '../../components/Icon';
+import { RoleCard, type RoleCardData } from '../../components/RoleCard';
 import { get } from '../../lib/api';
-import { money, validity } from '../../lib/format';
 import { useDocumentTitle, useReveal } from '../../lib/hooks';
+import { useMonetization } from '../../lib/monetization';
 
-interface Role { id: string; slug: string; name: string; tagline: string; currency: string; feeCents: number; validityValue: number; validityUnit: string }
+const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => get<{ roles: RoleCardData[] }>('/hiring/roles') });
 
-const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => get<{ roles: Role[] }>('/hiring/roles') });
+/** What a talent's studio contains: shown as an example on the home page. */
+const PREVIEW_TILES = [
+  { icon: 'idBadge', title: 'Master profile', text: 'Your details, written once' },
+  { icon: 'image', title: 'Photos and videos', text: 'Your media library' },
+  { icon: 'layers', title: 'Casting roles', text: 'One registration per role' },
+  { icon: 'eye', title: 'Casting profile', text: 'See what casting sees' },
+  { icon: 'mail', title: 'Messages', text: 'Contact through the studio' },
+  { icon: 'shield', title: 'Privacy controls', text: 'Consents and your data' },
+];
 
 function Hero() {
   const roles = useRoles().data?.roles;
@@ -16,26 +24,40 @@ function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="container hero-grid">
         <div className="hero-copy">
-          <span className="eyebrow" style={{ animation: 'riseIn .9s var(--ease) .05s both' }}>Canada Casting Studio Inc.</span>
-          <h1 id="hero-title" className="hero-title">
-            <span className="line" style={{ animationDelay: '.15s' }}>Where Canadian</span>
-            <span className="line" style={{ animationDelay: '.3s' }}>productions</span>
-            <span className="line" style={{ animationDelay: '.45s' }}><em>find their cast.</em></span>
-          </h1>
-          <p className="lede" style={{ animation: 'riseIn 1s var(--ease) .7s both' }}>
+          <span className="badge">Casting for Canadian film and television</span>
+          <h1 id="hero-title" className="hero-title">Where Canadian productions <em>find their cast.</em></h1>
+          <p className="lede">
             Build one professional casting profile, register for the roles you perform, and be considered by the teams casting film, television and commercial work across Canada.
           </p>
-          <div className="hero-ctas" style={{ animation: 'riseIn 1s var(--ease) .85s both' }}>
-            <Link to="/signup" className="btn btn-gold">Create your casting profile <Icon name="arrow" size={18} /></Link>
+          <div className="hero-ctas">
+            <Link to="/signup" className="btn btn-primary">Create your casting profile <Icon name="arrow" size={18} /></Link>
             <Link to="/casting-roles" className="btn btn-outline">Explore casting roles</Link>
           </div>
-          <dl className="hero-facts" style={{ animation: 'riseIn 1s var(--ease) 1s both' }}>
-            <div><dt>Casting categories</dt><dd>{roles ? roles.length : '—'}</dd></div>
-            <div><dt>Seen by</dt><dd className="word">Directors & producers</dd></div>
-            <div><dt>Your details</dt><dd className="word">Private by default</dd></div>
-          </dl>
+          <ul className="hero-facts">
+            <li><IconTile name="layers" size="sm" />{roles ? `${roles.length} casting categories` : 'Casting categories'}</li>
+            <li><IconTile name="eye" size="sm" />Seen by directors and producers</li>
+            <li><IconTile name="lock" size="sm" />Private by default</li>
+          </ul>
         </div>
-        <SitePhoto slot="home.hero" width={1300} className="hero-photo" priority />
+        <div className="studio-preview" aria-hidden="true">
+          <div className="head">
+            <span className="icon-tile lg"><Icon name="user" size={30} /></span>
+            <div>
+              <h2>Your studio</h2>
+              <p>Professional talent dashboard</p>
+              <span className="badge">Example preview</span>
+            </div>
+          </div>
+          <div className="tile-grid">
+            {PREVIEW_TILES.map((t) => (
+              <div className="tile" key={t.title}>
+                <IconTile name={t.icon} size="sm" />
+                <h3>{t.title}</h3>
+                <p>{t.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -44,24 +66,25 @@ function Hero() {
 function Studio() {
   const ref = useReveal<HTMLDivElement>();
   return (
-    <section className="section statement-section" ref={ref}>
-      <div className="container statement-grid">
-        <span className="eyebrow reveal">The studio</span>
-        <div className="stack gap-48">
-          <p className="statement reveal">
-            We connect performers with the people casting Canadian screen work — through one verified profile, registered role by role, and seen only by casting.
-          </p>
-          <div className="audiences">
-            <div className="reveal">
-              <h3>For talent</h3>
-              <p>Your Master Profile holds who you are, your experience and your portfolio. Each casting role you register for adds only what that role needs.</p>
-              <Link to="/signup" className="link">Start your profile</Link>
-            </div>
-            <div className="reveal" style={{ animationDelay: '.12s' }}>
-              <h3>For productions</h3>
-              <p>Directors and producers browse the profiles of talent with an active registration, by role, location and playing age. When they want to meet someone, our casting team makes the contact — personal details are never shared.</p>
-              <a href="mailto:casting@canadacastingstudio.com" className="link">Talk to our casting team</a>
-            </div>
+    <section className="section" ref={ref}>
+      <div className="container">
+        <div className="section-head reveal">
+          <span className="eyebrow">The studio</span>
+          <h2 className="display-l">We connect performers with the people casting Canadian screen work.</h2>
+          <p className="lede">Through one verified profile, registered role by role, and seen only by casting.</p>
+        </div>
+        <div className="audiences">
+          <div className="reveal">
+            <IconTile name="user" />
+            <h3>For talent</h3>
+            <p>Your Master Profile holds who you are, your experience and your portfolio. Each casting role you register for adds only what that role needs.</p>
+            <Link to="/signup" className="link">Start your profile</Link>
+          </div>
+          <div className="reveal" style={{ animationDelay: '.1s' }}>
+            <IconTile name="clapper" />
+            <h3>For productions</h3>
+            <p>Directors and producers browse the profiles of talent with an active registration, by role, location and playing age. When they want to meet someone, our casting team makes the contact — personal details are never shared.</p>
+            <a href="mailto:casting@canadacastingstudio.com" className="link">Talk to our casting team</a>
           </div>
         </div>
       </div>
@@ -70,54 +93,53 @@ function Studio() {
 }
 
 function RolesIndex() {
+  const { on: paid } = useMonetization();
   const ref = useReveal<HTMLDivElement>();
   const roles = useRoles().data?.roles;
   return (
     <section className="section alt" id="roles" ref={ref}>
-      <div className="container index-grid">
-        <div className="index-head">
-          <span className="eyebrow reveal">Casting categories</span>
-          <h2 className="display-l reveal">Register for the roles you perform.</h2>
-          <p className="lede reveal">Each category is its own registration, with its own requirements, fee and validity period — all set by our casting team.</p>
-          <Link to="/casting-roles" className="link reveal">Every category and its requirements</Link>
+      <div className="container">
+        <div className="section-head row-head reveal">
+          <div className="stack gap-12" style={{ maxWidth: 640 }}>
+            <span className="eyebrow">Casting roles</span>
+            <h2 className="display-l">Register for the roles you perform.</h2>
+            <p className="lede">Each category is its own registration, with its own requirements{paid ? ', fee' : ''} and validity period — all set by our casting team.</p>
+          </div>
+          <Link to="/casting-roles" className="btn btn-outline">Every role and its requirements</Link>
         </div>
-        <ol className="role-index">
-          {!roles && Array.from({ length: 6 }).map((_, k) => <li key={k} className="skeleton" style={{ height: 88, marginBottom: 8 }} />)}
+        <div className="role-grid">
+          {!roles && Array.from({ length: 8 }).map((_, k) => <div key={k} className="skeleton" style={{ height: 200 }} />)}
           {roles?.map((r, k) => (
-            <li key={r.id} className="reveal" style={{ animationDelay: `${Math.min(k, 6) * 60}ms` }}>
-              <Link to={`/casting-roles/${r.slug}`}>
-                <span className="idx">{String(k + 1).padStart(2, '0')}</span>
-                <span className="body"><span className="name">{r.name}</span><span className="tagline">{r.tagline}</span></span>
-                <span className="terms"><strong>{r.feeCents ? `${money(r.feeCents, r.currency)} ${r.currency}` : 'No fee'}</strong><span>{validity(r.validityValue, r.validityUnit)}</span></span>
-                <Icon name="arrow" size={20} />
-              </Link>
-            </li>
+            <div key={r.slug} className="reveal" style={{ animationDelay: `${Math.min(k, 7) * 50}ms`, display: 'flex' }}>
+              <RoleCard role={r} showPrice={paid} />
+            </div>
           ))}
-        </ol>
+        </div>
       </div>
     </section>
   );
 }
 
 function Process() {
+  const { on: paid } = useMonetization();
   const ref = useReveal<HTMLDivElement>();
   const steps = [
     ['Create your account', 'Sign up and confirm your email address.'],
     ['Complete your Master Profile', 'Personal details, experience, skills, photographs and documents — saved as you go.'],
-    ['Register as a casting role', 'Choose a role, add its requirements and media, review everything, then pay its registration fee.'],
+    ['Register as a casting role', paid ? 'Choose a role, add its requirements and media, review everything, then pay its registration fee.' : 'Choose a role, add its requirements and media, review everything, then activate it.'],
     ['Be seen by productions', 'Directors and producers browse active profiles. If they are interested, our casting team contacts you.'],
   ];
   return (
     <section className="section" id="process" ref={ref}>
       <div className="container">
-        <div className="process-head">
-          <span className="eyebrow reveal">How it works</span>
-          <h2 className="display-l reveal">Your profile first.<br /><em>Then the roles.</em></h2>
+        <div className="section-head reveal">
+          <span className="eyebrow">How it works</span>
+          <h2 className="display-l">Your profile first. <em>Then the roles.</em></h2>
         </div>
-        <ol className="film-frame process reveal reveal-cut">
+        <ol className="steps-grid">
           {steps.map(([t, d], k) => (
-            <li key={t}>
-              <span className="n">Step {k + 1}</span>
+            <li key={t} className="step-card reveal" style={{ animationDelay: `${k * 70}ms` }}>
+              <span className="n">{k + 1}</span>
               <h3>{t}</h3>
               <p>{d}</p>
             </li>
@@ -128,24 +150,27 @@ function Process() {
   );
 }
 
-function Production() {
+function Privacy() {
   const ref = useReveal<HTMLDivElement>();
   return (
-    <section className="section feature" ref={ref}>
-      <div className="container feature-grid">
-        <SitePhoto slot="home.feature" width={1800} className="feature-photo reveal reveal-focus" />
-        <div className="feature-copy">
-          <span className="eyebrow reveal">Privacy by design</span>
-          <h2 className="display-m reveal">Seen by the people casting — and no one else.</h2>
-          <dl className="terms-list">
-            {[
-              ['Private by default', 'Your email, phone and address are never shown to casting. Conversations go through Canada Casting Studio.'],
-              ['Documents kept sealed', 'Identity documents are stored separately, seen only by our verification team, and every access is recorded.'],
-              ['You stay in control', 'Preview exactly what casting sees, and request a copy or deletion of your data at any time.'],
-            ].map(([t, d], k) => (
-              <div key={t} className="reveal" style={{ animationDelay: `${k * 100}ms` }}><dt>{t}</dt><dd>{d}</dd></div>
-            ))}
-          </dl>
+    <section className="section alt" ref={ref}>
+      <div className="container privacy-grid">
+        <div className="section-head reveal" style={{ marginBottom: 0 }}>
+          <span className="eyebrow">Privacy by design</span>
+          <h2 className="display-m">Seen by the people casting — and no one else.</h2>
+        </div>
+        <div className="privacy-cards">
+          {[
+            ['lock', 'Private by default', 'Your email, phone and address are never shown to casting. Conversations go through Canada Casting Studio.'],
+            ['shield', 'Documents kept sealed', 'Identity documents are stored separately, seen only by our verification team, and every access is recorded.'],
+            ['eye', 'You stay in control', 'Preview exactly what casting sees, and request a copy or deletion of your data at any time.'],
+          ].map(([icon, t, d], k) => (
+            <div key={t} className="reveal" style={{ animationDelay: `${k * 90}ms` }}>
+              <IconTile name={icon} />
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -155,17 +180,18 @@ function Production() {
 function Closing() {
   const ref = useReveal<HTMLDivElement>();
   return (
-    <section className="section closing" ref={ref}>
-      <div className="container closing-grid">
-        <div className="stack gap-32">
-          <span className="eyebrow reveal">Your next scene</span>
-          <h2 className="display-xl reveal">Step into<br /><em>the frame.</em></h2>
-          <div className="row gap-16 wrap reveal">
-            <Link to="/signup" className="btn btn-gold">Create your casting profile</Link>
-            <Link to="/casting-roles" className="btn btn-outline">View casting categories</Link>
+    <section className="section" ref={ref}>
+      <div className="container">
+        <div className="cta-card reveal">
+          <div>
+            <h2 className="display-l">Step into the frame.</h2>
+            <p>Create your casting profile today and be ready when the right role comes along.</p>
+          </div>
+          <div className="btns">
+            <Link to="/signup" className="btn btn-light">Create your casting profile</Link>
+            <Link to="/casting-roles" className="btn btn-light-outline">View casting roles</Link>
           </div>
         </div>
-        <SitePhoto slot="home.closing" width={1400} className="closing-photo reveal reveal-focus" fallback={null} />
       </div>
     </section>
   );
@@ -179,7 +205,7 @@ export default function Landing() {
       <Studio />
       <RolesIndex />
       <Process />
-      <Production />
+      <Privacy />
       <Closing />
     </>
   );

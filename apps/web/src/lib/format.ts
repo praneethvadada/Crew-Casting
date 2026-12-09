@@ -6,7 +6,7 @@ export const date = (d?: string | Date | null, style: 'long' | 'medium' | 'short
   d ? new Date(d).toLocaleDateString('en-CA', { dateStyle: style }) : '—';
 export const monthYear = (d?: string | Date | null) => (d ? new Date(d).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }) : '—');
 export const dateTime = (d?: string | Date | null) => (d ? new Date(d).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
-export const validity = (v?: number | null, u?: string | null) => (v && u ? `${v} ${u === 'day' ? 'Day' : u === 'month' ? 'Month' : 'Year'}${v === 1 ? '' : 's'}` : '—');
+export const validity = (v?: number | null, u?: string | null) => (v && u ? `${v} ${u === 'day' ? 'day' : u === 'month' ? 'month' : 'year'}${v === 1 ? '' : 's'}` : '—');
 export const bytes = (n: number) => (n < 1024 ** 2 ? `${Math.max(1, Math.round(n / 1024))} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`);
 export function relative(d?: string | Date | null) {
   if (!d) return '';

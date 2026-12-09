@@ -42,7 +42,7 @@ export default function Compliance() {
       )}
       {tab === 'legal' && (
         <>
-          <div className="toolbar"><button className="btn btn-gold btn-sm" onClick={() => setDoc({ type: 'terms', version: '', title: '', body: '', required: true })}>New document version</button></div>
+          <div className="toolbar"><button className="btn btn-primary btn-sm" onClick={() => setDoc({ type: 'terms', version: '', title: '', body: '', required: true })}>New document version</button></div>
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>Document</th><th>Version</th><th>Required</th><th>Status</th><th>Published</th><th /></tr></thead>
@@ -64,7 +64,7 @@ export default function Compliance() {
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} eyebrow="Privacy request" title={`Update ${edit?.type} request`} footer={<>
         <button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancel</button>
-        <button className="btn btn-gold" onClick={async () => { await patch(`/accounts/admin/data-requests/${edit.id}`, { status: edit.next, resolution: edit.resolution || undefined }); toast('Request updated'); setEdit(null); reqs.refetch(); }}>Save</button>
+        <button className="btn btn-primary" onClick={async () => { await patch(`/accounts/admin/data-requests/${edit.id}`, { status: edit.next, resolution: edit.resolution || undefined }); toast('Request updated'); setEdit(null); reqs.refetch(); }}>Save</button>
       </>}>
         {edit && <div className="stack gap-16">
           <p className="muted">Received {dateTime(edit.created_at)}. Canadian privacy law generally requires a response within 30 days.</p>
@@ -74,7 +74,7 @@ export default function Compliance() {
       </Modal>
       <Modal open={!!doc} onClose={() => setDoc(null)} eyebrow="Legal document" title="New document version" wide footer={<>
         <button className="btn btn-ghost" onClick={() => setDoc(null)}>Cancel</button>
-        <button className="btn btn-gold" disabled={!doc?.version || !doc?.title || !doc?.body} onClick={async () => { try { await post('/accounts/admin/legal', doc); toast('Saved as draft — publish when ready'); setDoc(null); legal.refetch(); } catch (e) { toast((e as Error).message, 'error'); } }}>Save draft</button>
+        <button className="btn btn-primary" disabled={!doc?.version || !doc?.title || !doc?.body} onClick={async () => { try { await post('/accounts/admin/legal', doc); toast('Saved as draft — publish when ready'); setDoc(null); legal.refetch(); } catch (e) { toast((e as Error).message, 'error'); } }}>Save draft</button>
       </>}>
         {doc && <div className="form-grid">
           <label className="field"><span className="field-label">Document</span><select className="select" value={doc.type} onChange={(e) => setDoc({ ...doc, type: e.target.value })}><option value="terms">Terms of Service</option><option value="privacy">Privacy Policy</option><option value="casting_visibility">Casting Visibility Consent</option></select></label>

@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router';
+import { MonetizedOnly } from './components/MonetizedOnly';
 import { PublicLayout } from './components/SiteChrome';
 import { PageLoading } from './components/ui';
 import { isStaff, useAuth } from './lib/auth';
@@ -39,7 +40,7 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: <ForgotPassword /> },
   { path: '/reset-password', element: <ResetPassword /> },
   { path: '/admin/login', element: <Login admin /> },
-  { path: '/checkout/test', element: <RequireAuth>{L(() => import('./pages/studio/TestCheckout'))}</RequireAuth> },
+  { path: '/checkout/test', element: <RequireAuth><MonetizedOnly to="/studio">{L(() => import('./pages/studio/TestCheckout'))}</MonetizedOnly></RequireAuth> },
   {
     path: '/studio',
     element: <RequireAuth>{L(() => import('./pages/studio/StudioLayout'))}</RequireAuth>,
@@ -59,8 +60,8 @@ export const router = createBrowserRouter([
       { path: 'casting-profile', element: L(() => import('./pages/studio/CastingProfile')) },
       { path: 'messages', element: L(() => import('./pages/studio/Messages')) },
       { path: 'messages/:id', element: L(() => import('./pages/studio/Messages')) },
-      { path: 'payments', element: L(() => import('./pages/studio/Payments')) },
-      { path: 'payments/:id/receipt', element: L(() => import('./pages/studio/Receipt')) },
+      { path: 'payments', element: <MonetizedOnly to="/studio">{L(() => import('./pages/studio/Payments'))}</MonetizedOnly> },
+      { path: 'payments/:id/receipt', element: <MonetizedOnly to="/studio">{L(() => import('./pages/studio/Receipt'))}</MonetizedOnly> },
       { path: 'notifications', element: L(() => import('./pages/studio/Notifications')) },
       { path: 'settings', element: L(() => import('./pages/studio/Settings')) },
     ],
@@ -78,7 +79,7 @@ export const router = createBrowserRouter([
       { path: 'forms/:id', element: L(() => import('./pages/admin/FormBuilder')) },
       { path: 'registrations', element: L(() => import('./pages/admin/Registrations')) },
       { path: 'registrations/:id', element: L(() => import('./pages/admin/RegistrationDetail')) },
-      { path: 'payments', element: L(() => import('./pages/admin/Payments')) },
+      { path: 'payments', element: <MonetizedOnly to="/admin">{L(() => import('./pages/admin/Payments'))}</MonetizedOnly> },
       { path: 'talent', element: L(() => import('./pages/admin/Talent')) },
       { path: 'talent/:userId', element: L(() => import('./pages/admin/TalentProfile')) },
       { path: 'messages', element: L(() => import('./pages/admin/Messages')) },

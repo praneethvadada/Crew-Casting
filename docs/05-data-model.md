@@ -44,7 +44,7 @@ Extensions: `pgcrypto` (UUIDs), `citext` (case-insensitive email), `pg_trgm` (na
 ### Roles and registrations
 | Table | Key columns | Notes |
 |---|---|---|
-| `roles` | `slug` (unique), `name`, `tagline`, `description`, `cover_image_id`, `cover_image_url` (resolved), `image_asset_id` (unused), `status` (draft/published/archived), `visibility` (public/hidden), `requires_verification`, `sort_order`, `form_id`, `requirements` (JSONB string list), `currency`, `fee_cents`, `renewal_fee_cents`, `tax_rate_bps`, `tax_label`, `discount_type` (none/percent/fixed), `discount_value`, `discount_ends_at`, `validity_value`, `validity_unit` (day/month/year), `expiring_soon_days` | All pricing and validity is admin-configured |
+| `roles` | `slug` (unique), `icon` (outline icon name from the web app's set, default `mask`), `name`, `tagline`, `description`, `cover_image_id`, `cover_image_url` (resolved), `image_asset_id` (unused), `status` (draft/published/archived), `visibility` (public/hidden), `requires_verification`, `sort_order`, `form_id`, `requirements` (JSONB string list), `currency`, `fee_cents`, `renewal_fee_cents`, `tax_rate_bps`, `tax_label`, `discount_type` (none/percent/fixed), `discount_value`, `discount_ends_at`, `validity_value`, `validity_unit` (day/month/year), `expiring_soon_days` | All pricing and validity is admin-configured |
 | `registrations` | `user_id`, `role_id`, `status` (see [07](07-registrations-and-payments.md)), `form_version_id` (pinned), `data` (answers), `completion`, `submitted_at`, **price snapshot** (`currency`, `fee_cents`, `discount_cents`, `tax_cents`, `total_cents`, `validity_value`, `validity_unit`), `pending_is_renewal`, `current_payment_id`, `paid_at`, `started_at`, `activated_at`, `expires_at`, `verification_note`, `verified_by` | Unique `(user_id, role_id)` |
 | `registration_events` | `registration_id`, `from_status`, `to_status`, `actor_id`, `note`, `meta` | Full status history |
 | `registration_periods` | `registration_id`, `payment_id` (unique), `starts_at`, `ends_at`, `amount_cents`, `currency`, `is_renewal` | One row per paid term. The unique `payment_id` makes applying a payment idempotent. |
@@ -54,6 +54,8 @@ Extensions: `pgcrypto` (UUIDs), `citext` (case-insensitive email), `pg_trgm` (na
 |---|---|---|
 | `brand_images` | `title`, `asset_id` (media asset, context `site`) or `source_url` (placeholders only), `alt`, `origin` (client_owned/commissioned/licensed_stock/generated/placeholder), `copyright_owner`, `license_source`, `license_type`, `creator`, `usage_restrictions`, `license_expires_at`, `credit_line`, `rights_document_asset_id`, `is_placeholder`, `status` (active/archived) | The rights record for every public photograph. CHECK constraints: a file or URL is required, and a URL only for placeholders. |
 | `site_image_slots` | `key` (`home.hero`, `home.feature`, `home.closing`), `image_id` | Website photographs; the slot definitions live in `SITE_SLOTS` (`hiring-service/src/modules/images.ts`) |
+
+Since the "Fresh green" theme (2026-12-09) no page shows these images: migration `005_retire_placeholder_photos.sql` archived the stock placeholders and unlinked them from the slots and from role covers, and the seed no longer creates any. The library and its rights records are kept for later use.
 
 `roles.cover_image_id` references `brand_images`. `roles.cover_image_url` holds the **resolved servable URL**, which is NULL when the image is archived, expired or a placeholder in production. `syncImageUrls()` maintains it (see DECISIONS D-18).
 

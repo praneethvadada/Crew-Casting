@@ -26,6 +26,15 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 
 ---
 
+## Site passcode (gateway): `/api/v1/site`
+
+Only active when `SITE_PASSCODE` is set. While a browser is locked, every other route except `/health` and payment webhooks returns `403` with `details.reason = "site_locked"`.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/status` | Public | `{ locked }` |
+| POST | `/unlock` | Public (5/min per IP, and 30 wrong guesses/min overall) | `{ passcode }`. Sets the `ccs_site` httpOnly cookie for 30 days. |
+
 ## Auth: `/api/v1/auth`
 
 | Method | Path | Access | Purpose |
@@ -85,12 +94,12 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 ### Public catalogue
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/roles` | Public | Published, public roles, with price quote and validity |
+| GET | `/roles` | Public | Published, public roles, with `icon`, price quote and validity |
 | GET | `/roles/:slug` | Public | Role detail |
 | GET | `/roles/:slug/requirements` | Public | Requirements, plus the media list derived from the role form |
 | GET | `/forms/master` | Public | Published Master Profile form |
-| GET | `/settings/public` | Public | Support email, visibility notice, `allowNewRegistrations` |
-| GET | `/site/images` | Public | Website photographs per slot (see Imagery & rights below) |
+| GET | `/settings/public` | Public | Support email, visibility notice, `allowNewRegistrations`, `monetizationEnabled` (default `false`). With monetization off, the public role endpoints and the talent's own registration responses carry zero or null amounts. |
+| GET | `/site/images` | Public | Website photograph slots (see Imagery & rights below). The current theme shows no photographs, so no page reads this. |
 
 ### Talent
 | Method | Path | Access | Purpose |
@@ -101,7 +110,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | PUT | `/me/registrations/:id` | User | `{ data, stepKey? }`. Partial save with validation (`$role` context). |
 | POST | `/me/registrations/:id/submit` | User | Full validation, then moves to `form_completed` |
 | POST | `/me/registrations/:id/checkout` | User, verified email | Creates the payment for the current price (initial or renewal) → `{ payment: { checkoutUrl }, quote }` |
-| POST | `/me/registrations/:id/activate-free` | User, verified email | For fee-0 roles only |
+| POST | `/me/registrations/:id/activate-free` | User, verified email | Activates or renews without payment: when monetization is off (any role) or the role fee is 0. Needs a complete Master Profile. Roles requiring verification go to `under_verification`. `checkout` returns 409 while monetization is off. |
 | POST | `/me/registrations/:id/cancel` | User | Allowed only from draft, form_completed or payment_pending |
 | GET | `/me/casting-profile` | User | My profile as casting sees it (preview) |
 | GET / POST | `/me/threads` | User | My message threads; start a support thread |
@@ -139,7 +148,7 @@ All step, section and field mutations require the target to belong to a **draft*
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET / POST | `/admin/roles` | Admin | List (all statuses) or create |
-| GET / PATCH | `/admin/roles/:id` | Admin | Detail or update (name, slug, copy, cover image, requirements, form, pricing, tax, discount, validity, expiring window, verification) |
+| GET / PATCH | `/admin/roles/:id` | Admin | Detail or update (name, slug, `icon`, copy, requirements, form, pricing, tax, discount, validity, expiring window, verification) |
 | POST | `/admin/roles/:id/publish` · `/unpublish` · `/archive` | Admin | Status changes. Publishing requires an attached, published form. Roles are archived, never deleted. |
 | PUT | `/admin/roles/order` | Admin | `{ ids[] }` sets the display order |
 

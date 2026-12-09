@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { FrameFallback } from '../../components/Editorial';
 import { Icon } from '../../components/Icon';
 import { ErrorNote, Modal, Photo, Spinner, useToast } from '../../components/ui';
 import { ApiError, get, patch, post } from '../../lib/api';
@@ -52,7 +51,7 @@ export const useLibrary = (status: 'active' | 'archived' = 'active') =>
 export function Thumb({ image, width = 120, ratio = '4/5' }: { image: Pick<BrandImage, 'url'> | null; width?: number; ratio?: string }) {
   return image
     ? <Photo src={photo(image.url, width * 2)} alt="" style={{ width, aspectRatio: ratio, flex: 'none' }} />
-    : <FrameFallback style={{ width, aspectRatio: ratio, flex: 'none' }}><Icon name="image" size={24} /></FrameFallback>;
+    : <div className="image-fallback" style={{ width, aspectRatio: ratio, flex: 'none' }}><Icon name="image" size={24} /></div>;
 }
 
 type Draft = {
@@ -145,7 +144,7 @@ export function ImageEditor({ image, onSaved, onCancel }: { image?: BrandImage |
   return (
     <div className="stack gap-24">
       <div className="row gap-24 wrap" style={{ alignItems: 'flex-start' }}>
-        {preview ? <Photo src={photo(preview, 500)} alt="" style={{ width: 180, aspectRatio: '4/5', flex: 'none' }} /> : <FrameFallback style={{ width: 180, aspectRatio: '4/5', flex: 'none' }}><Icon name="image" size={28} /></FrameFallback>}
+        {preview ? <Photo src={photo(preview, 500)} alt="" style={{ width: 180, aspectRatio: '4/5', flex: 'none' }} /> : <div className="image-fallback" style={{ width: 180, aspectRatio: '4/5', flex: 'none' }}><Icon name="image" size={28} /></div>}
         <div className="stack gap-12 grow" style={{ minWidth: 220 }}>
           <p className="muted">Upload the approved file. Licensed images are stored with us — never linked from another website.</p>
           <div className="row gap-12 wrap">
@@ -193,7 +192,7 @@ export function ImageEditor({ image, onSaved, onCancel }: { image?: BrandImage |
 
       <ErrorNote error={error} />
       <div className="row gap-12">
-        <button type="button" className="btn btn-gold" onClick={save} disabled={busy || !!uploading || (!hasFile && !image)}>{busy ? <Spinner size={16} /> : image ? 'Save' : 'Add to library'}</button>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !!uploading || (!hasFile && !image)}>{busy ? <Spinner size={16} /> : image ? 'Save' : 'Add to library'}</button>
         {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}
       </div>
     </div>
@@ -229,33 +228,5 @@ export function ImagePicker({ open, onClose, onPick, title = 'Choose a photograp
         </div>
       )}
     </Modal>
-  );
-}
-
-/** Cover-image field for the role editor. */
-export function CoverField({ imageId, imageUrl, onChange, hint }: { imageId: string | null; imageUrl: string | null; onChange: (img: BrandImage | null) => void; hint: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const lib = useLibrary('active');
-  const current = lib.data?.items.find((i) => i.id === imageId) ?? null;
-  const shownUrl = current?.url ?? imageUrl;
-  return (
-    <div className="row gap-24 wrap" style={{ alignItems: 'flex-start' }}>
-      <Thumb image={shownUrl ? { url: shownUrl } : null} width={180} />
-      <div className="stack gap-12 grow" style={{ minWidth: 240 }}>
-        <p className="muted">{hint}</p>
-        {current && (
-          <div className="stack gap-4">
-            <strong>{current.title}</strong>
-            <span className="small muted">{originLabel(current.origin)}{current.licenseExpiresAt ? ` · licence until ${date(current.licenseExpiresAt)}` : ''}</span>
-            <RightsStatus image={current} />
-          </div>
-        )}
-        <div className="row gap-12 wrap">
-          <button type="button" className="btn btn-dark btn-sm" onClick={() => setOpen(true)}><Icon name="image" size={16} /> {imageId ? 'Change image' : 'Choose from library'}</button>
-          {imageId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>Remove</button>}
-        </div>
-      </div>
-      <ImagePicker open={open} onClose={() => setOpen(false)} onPick={(img) => { setOpen(false); onChange(img); }} />
-    </div>
   );
 }

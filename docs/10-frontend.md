@@ -6,7 +6,7 @@ React 19, React Router 8 (data router), TanStack Query 5 and Vite 8. It uses han
 
 ```
 apps/web/
-  index.html                 fonts (Cormorant Garamond, Cinzel, Manrope), favicon
+  index.html                 font (Inter), favicon
   public/brand/              generated logo/mark/wordmark/icons — do not edit by hand
   vite.config.ts             /api proxy → :4000; consumes @ccs/shared source ("development" condition)
   src/main.tsx               QueryClient, AuthProvider, ToastProvider, router
@@ -18,16 +18,16 @@ apps/web/
     upload.ts                uploadFile (presign → XHR PUT with progress → complete), waitForProcessing, fetchAssets
     pricing.ts               client mirror of quote()
     format.ts                money/date formatting, STATUS labels
-    photos.ts                photo() sizing helper + useSiteImages() — no hard-coded image URLs
+    photos.ts                photo() sizing helper for the admin image library (the theme shows no website photographs)
     csv.ts                   CSV export helpers (all pages, quoting, formula-injection guard)
     hooks.ts                 useReveal (IntersectionObserver + MutationObserver), misc
   src/components/
     Brand.tsx                Logo, Mark, Lockup — always the official artwork (/brand/ccs-*.png)
-    Editorial.tsx            SitePhoto (website slot image + credit), FrameFallback (typographic frame), Viewfinder
-    SiteChrome.tsx           public header and footer (light ivory footer: logo + statement, three link columns)
+    RoleCard.tsx             one casting role as a card: icon, name, tagline, validity (price only while monetization is on)
+    SiteChrome.tsx           public header and footer (white header, green-wash footer: logo + statement, three link columns)
     ui.tsx                   Status, Spinner, PageLoading, Photo, Modal, Toast, Ring, Empty, ErrorNote, Confirm
     Media.tsx                VideoPlayer (hls.js with auth), Lightbox, AssetThumb
-    Icon.tsx                 inline SVG icon set
+    Icon.tsx                 outline icon set (rounded 1.8px strokes), IconTile (icon in a soft green circle), ROLE_ICONS (the icons an admin can give a role)
   src/forms/
     FormWizard.tsx           the wizard used for Master Profile, role forms and admin preview:
                              progress rail (completion %, "Step X of N"), per-step save, "Save & continue later",
@@ -58,7 +58,7 @@ apps/web/
 
 | Route | Page |
 |---|---|
-| `/studio` | Home: an onboarding journey until the profile is complete, then the workspace |
+| `/studio` | Home: an onboarding journey until the profile is complete, then the workspace (profile header, a "My studio" grid of link tiles, roles, messages, notifications) |
 | `/studio/verify-email` | Enter the OTP |
 | `/studio/profile`, `/studio/profile/complete` | Master Profile wizard, then its completion screen |
 | `/studio/register` | **Register as**: choose a role (behind the profile gate) |
@@ -73,7 +73,7 @@ apps/web/
 | `/studio/payments`, `/studio/payments/:id/receipt` | Payment history, printable receipt |
 | `/studio/notifications`, `/studio/settings`, `/studio/media` | Notifications; settings (password, sessions, email preferences, privacy requests, data export); media library |
 
-- **Navigation:** Home · My Profile · My Casting Roles 🔒 · Messages. The locked items open once the Master Profile is complete. On mobile the navigation is a bottom tab bar.
+- **Navigation:** Home · My profile · My casting roles 🔒 · Messages. The locked items open once the Master Profile is complete. On mobile the navigation is a bottom tab bar.
 - **Banner:** an email-verification banner shows until the email is verified.
 
 **Admin** (`/admin`, staff):
@@ -82,9 +82,9 @@ apps/web/
 |---|---|
 | `/admin` | Dashboard |
 | `/admin/users`, `/admin/users/:id` | Users |
-| `/admin/roles`, `/admin/roles/:id` | Casting roles: pricing, validity, imagery, requirements, form |
+| `/admin/roles`, `/admin/roles/:id` | Casting roles: icon, pricing (when monetization is on), validity, requirements, form |
 | `/admin/forms`, `/admin/forms/:id` | Form builder |
-| `/admin/imagery` | Imagery & rights: website photographs, image library, rights records |
+| `/admin/imagery` | Imagery & rights: image library and rights records (kept for later; the current theme shows no photographs) |
 | `/admin/registrations`, `/admin/registrations/:id` | Registrations and verification |
 | `/admin/payments` | Payments, with a detail and refund drawer |
 | `/admin/talent`, `/admin/talent/:userId` | Talent search and profiles |
@@ -108,73 +108,65 @@ apps/web/
 - **Forms:** validated client-side with the same `@ccs/shared/form-engine` as the server, and the server's field errors are mapped back onto fields.
 - **Uploads:** files go straight to S3 via a presigned PUT (`lib/upload.ts`), and the form stores asset IDs.
 
-## Design system — "Pearl Cinema" (third brief, business requirement)
+## Design system — "Fresh green" (2026-12-09, chosen by the client)
 
-The first dark design was rejected as "AI-generated looking". The second, light design has been refined by the third brief into **Pearl Cinema**: bright luxury editorial cinema. Every new screen must follow these rules.
+The earlier "Pearl Cinema" theme (ivory, champagne gold, burgundy, serif headings and photographs) was replaced by a clean app-style theme. Every new screen must follow these rules.
 
 1. **Colour** (`src/styles/tokens.css`):
 
    | Role | Token | Value |
    |---|---|---|
-   | Primary background | `--pearl` | Pearl White `#FCFBF7` |
-   | Alternate surfaces, sidebars, table heads | `--ivory` | Warm Ivory `#F6F0E5` |
-   | Brand accent: rules, marks, primary buttons | `--gold` | Champagne Gold `#C89B3C` |
-   | Hover | `--gold-soft` | Soft Gold `#D6B66A` |
-   | Small gold text (AA contrast) | `--gold-deep` | `#8C6A22` |
-   | Emphasis, **selected states**, key accents — sparingly | `--burgundy` | Muted Burgundy `#7A3540` |
-   | Neutral lines and icons | `--taupe` | Warm Taupe `#81796D` |
-   | Text only, never a background | `--ink` | `#2A2520` |
-   | Muted text | `--ink-3` | `#6B6358` |
+   | Actions, active states, icons | `--green` | `#4f7a3a` |
+   | Hover on solid green | `--green-hover` | `#426830` |
+   | Green text on white (AA contrast) | `--green-deep` | `#3a5e2a` |
+   | Icon circles, avatars, selected backgrounds | `--green-soft` | `#dcebcd` |
+   | Hover and selected rows | `--green-tint` | `#eaf3e2` |
+   | Alternate sections, table heads, sidebars | `--green-wash` | `#f5f8f2` |
+   | Page and card background | `--white` | `#ffffff` |
+   | Text | `--ink`, `--ink-2`, `--ink-3` | `#1c1f1b`, `#3f453d`, `#636a60` |
+   | Lines | `--line`, `--line-strong` | `#e6e9e2`, `#cfd6c8` |
+   | Status (text on a soft background) | `--ok`, `--warn`, `--danger`, `--info` | each with a `-bg` variant |
 
-   **There is no dark theme.** No black heroes, dark cards, dark footer or dark admin. Gold is an accent; most of every page stays pearl or ivory.
-2. **Type:**
-   - Headings in **DM Serif Display** (a single weight: `font-synthesis-weight: none`, so never faux-bold); everything else in **Manrope**.
-   - Body 17px, small text ≥ 15.5px, the smallest labels 14px.
-   - Hierarchy comes from size, weight, spacing, position and contrast, not tiny uppercase labels.
-3. **Human-designed composition:**
-   - Asymmetric grids, strong alignment, rules and whitespace.
-   - A different composition in each section.
-   - Corners are 2–6px, and there is almost no shadow (only modals and popovers).
-   - Avoid: cards everywhere, pills and badges, repeated 3-column card grids, gradient blobs, glass panels, floating shapes, tiny text.
-4. **Photography — few and meaningful:**
-   - The homepage has at most three photographs: `home.hero`, `home.feature` and an optional `home.closing`.
-   - Lists (casting categories, role rows, dashboard) are typographic, with no image per item.
-   - A role or casting-call page shows at most one image.
-   - All imagery comes from **Admin → Imagery & rights** and carries a rights record; nothing is hard-coded.
-   - `SitePhoto` shows a typographic `FrameFallback` when a slot is empty, expired or (in production) a placeholder.
-5. **Cinematic cues, subtly:** viewfinder corner marks on photographs, a light film-strip band (`.film-frame`) for "how it works", slate numbering. No movie-icon decoration.
-6. **Motion:**
-   - Film-editing restraint: line-by-line headline reveal, slow image push, focus-pull on image load, soft section reveals (`useReveal`), row hover shifts.
-   - No bouncing, spinning, neon or heavy parallax. `prefers-reduced-motion` is respected.
-7. **Admin vs studio:**
-   - The talent studio and public site are editorial and portfolio-led.
-   - Admin uses the same bright palette but is precise and operational: ruled KPI strip, tables, drawers, burgundy active nav marker.
-8. **Readable controls:** inputs are 54px tall, buttons 16px text. The layout must work at phone width (16px gutter, no horizontal scroll). Breakpoints are around 980px and 960px.
+   **There is no dark theme.** Green marks the main action and active states; most of every page stays white or the soft green wash.
+2. **Type:** Inter only (400 to 800). Headings are bold with tight tracking; body 17px, small text at least 15px, the smallest labels 14px. Sentence case everywhere. An `em` inside a heading is green, not italic.
+3. **Shape:** cards are white with a 1px `--line` border and a 16px radius (`--r`), controls 12px (`--r-control`), badges fully rounded. Almost no shadow: a hover lift on cards, and popovers and modals.
+4. **Icons:** outline icons (`Icon`, rounded 1.8px strokes). Cards and tiles show the icon inside a soft green circle (`IconTile`). Each casting role has an admin-chosen `icon` (Admin → Casting roles → Icon) instead of a cover photograph.
+5. **No photographs on the website.** Pages are built from type, cards and icons. The only images are people's own uploads (headshots, galleries, reels) in the studio and the casting profile. The admin image library (Imagery & rights) is kept for later use, but nothing reads it.
+6. **Patterns:**
+   - `role-card` in a `role-grid` (casting roles);
+   - `tile` in a `tile-grid` (studio links and the home page preview);
+   - `step-card` (how it works);
+   - `badge` (small label) and `status` (state badge);
+   - `cta-card` (green call to action);
+   - `page-band` (studio page headers);
+   - `a-card` and `kpi` (admin).
+7. **Motion:** short fade-and-rise reveals (`useReveal`) and a hover lift on cards. `prefers-reduced-motion` is respected.
+8. **Readable controls:** inputs are 54px tall, buttons 16px text. The layout must work at phone width (no horizontal scroll); breakpoints are around 980px and 960px. On phones the studio uses a bottom tab bar with icons.
 9. **Logo:** always the official artwork from `/brand/`, never redrawn, recoloured or reinterpreted. Variants come from `infra/scripts/brand-assets.cjs`.
+10. **Emails:** table-based layout in the same palette (white card on a soft green wash, green button, system sans-serif).
 
-**Final visual test** (from the brief). Before a screen is done, ask:
-- Is it bright, and is the type comfortably readable?
-- Does every image earn its place?
-- Does it look commissioned from a human designer rather than generated?
-- Does the gold feel premium rather than excessive?
-- Is the hierarchy obvious?
-
-If not, redesign it.
+**Final visual test.** Before a screen is done, ask:
+- Is the type comfortably readable, on a phone too?
+- Is green used for the main action and active states only?
+- Do the cards, icons and spacing line up?
 
 Stylesheets:
 
 | Stylesheet | Covers |
 |---|---|
-| `tokens.css` | Palette, fonts, radii |
-| `base.css` | Type scale, motion |
-| `components.css` | Buttons, inputs, tables, modals, status |
-| `layout.css` | Header, footer, studio shell, admin shell, KPI strip. **Footer:** a grid with the brand block (96px logo linked home, 22px display statement) and three link columns (Talent, Productions, Company) on one top line. Headings and links are 17px. It becomes the brand block plus 3 columns below 960px, and 2 columns below 600px. |
-| `landing.css` | Public pages, auth, light page bands |
+| `tokens.css` | Palette, font, radii |
+| `base.css` | Type scale, layout helpers, motion |
+| `components.css` | Buttons, icon tiles, inputs, tables, modals, status and badges, callouts |
+| `layout.css` | Header, footer, studio shell and tab bar, admin shell, KPI tiles. **Footer:** a grid with the brand block (88px logo linked home, a one-line statement) and three link columns (Talent, Productions, Company). It becomes the brand block plus 3 columns below 960px, and 2 columns below 600px. |
+| `landing.css` | Public pages: hero, role and tile cards, steps, call to action, auth, role detail |
 | `forms.css` | Wizard, media fields, lightbox |
 | `studio.css` | Talent pages |
 | `admin.css` | Admin pages, form builder, imagery |
 
 ## Placeholder content to replace
 
-- **Photography:** every seeded image (homepage slots, role and casting-call covers) is a temporary Unsplash placeholder in the image library. Replace each one in **Admin → Imagery & rights** with approved photography and its rights record. Placeholders are hidden automatically in production.
 - **Legal text:** the seeded legal documents are drafts. Replace them from `/admin/compliance` by publishing a new version.
+
+## Site gate and monetization (2026-12-03)
+- `components/SiteGate.tsx` wraps the whole app: it asks `/site/status` and shows the passcode form while locked.
+- `lib/monetization.ts` (`useMonetization`) reads the public setting; it counts as off until loaded. Every amount and payment wording is conditional on it. `components/MonetizedOnly.tsx` redirects the payment routes, and `Status` relabels payment statuses while off. New screens that show money must use the hook.

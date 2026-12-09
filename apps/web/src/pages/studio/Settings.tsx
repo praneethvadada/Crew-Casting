@@ -73,7 +73,7 @@ export default function Settings() {
           <div className="row between"><h2 className="title">Consents</h2><Icon name="shield" /></div>
           {consents.data?.outstanding.map((d) => (
             <div className="callout" key={d.type}><Icon name="info" /><div className="row between wrap gap-12 grow"><span>An updated <strong>{d.title}</strong> (v{d.version}) is available.</span>
-              <div className="row gap-8"><Link to={`/legal/${d.type}`} target="_blank" className="btn btn-ghost btn-xs">Read</Link><button className="btn btn-gold btn-xs" onClick={async () => { await post('/accounts/me/consents', { documentType: d.type, documentVersion: d.version }); consents.refetch(); }}>Accept</button></div></div></div>
+              <div className="row gap-8"><Link to={`/legal/${d.type}`} target="_blank" className="btn btn-ghost btn-xs">Read</Link><button className="btn btn-primary btn-xs" onClick={async () => { await post('/accounts/me/consents', { documentType: d.type, documentVersion: d.version }); consents.refetch(); }}>Accept</button></div></div></div>
           ))}
           <div className="table-wrap"><table className="table"><thead><tr><th>Document</th><th>Version</th><th>Accepted</th><th>Status</th><th /></tr></thead><tbody>
             {consents.data?.consents.map((c) => (
@@ -115,7 +115,7 @@ export default function Settings() {
         </section>
       </div>
       <Modal open={!!reqType} onClose={() => setReqType(null)} eyebrow="Privacy request" title={reqType === 'deletion' ? 'Request account deletion' : reqType === 'correction' ? 'Request a correction' : 'Request an access report'}
-        footer={<><button className="btn btn-ghost" onClick={() => setReqType(null)}>Cancel</button><button className={`btn ${reqType === 'deletion' ? 'btn-danger' : 'btn-gold'}`} onClick={async () => { try { await post('/accounts/me/data-requests', { type: reqType, note: reqNote || undefined }); toast('Request received. We’ll respond within 30 days.'); } catch (e) { toast((e as Error).message, 'error'); } setReqType(null); setReqNote(''); requests.refetch(); }}>Submit request</button></>}>
+        footer={<><button className="btn btn-ghost" onClick={() => setReqType(null)}>Cancel</button><button className={`btn ${reqType === 'deletion' ? 'btn-danger' : 'btn-primary'}`} onClick={async () => { try { await post('/accounts/me/data-requests', { type: reqType, note: reqNote || undefined }); toast('Request received. We’ll respond within 30 days.'); } catch (e) { toast((e as Error).message, 'error'); } setReqType(null); setReqNote(''); requests.refetch(); }}>Submit request</button></>}>
         <div className="stack gap-12">
           {reqType === 'deletion' && <div className="callout danger"><Icon name="alert" /><span>Deleting your account removes your profile, media and registrations. Records we must keep by law (such as payment receipts) are retained for the required period.</span></div>}
           <label className="field"><span className="field-label">Details (optional)</span><textarea className="textarea" rows={4} value={reqNote} onChange={(e) => setReqNote(e.target.value)} /></label>

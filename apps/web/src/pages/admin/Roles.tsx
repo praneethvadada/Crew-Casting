@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { Icon } from '../../components/Icon';
-import { Photo, Status, useToast } from '../../components/ui';
+import { Icon, IconTile } from '../../components/Icon';
+import { Status, useToast } from '../../components/ui';
 import { get, post, put } from '../../lib/api';
 import { money, validity } from '../../lib/format';
-import { photo } from '../../lib/photos';
 import { AdminPage } from './kit';
+import { useMonetization } from '../../lib/monetization';
 
 export default function Roles() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
+  const { on: paid } = useMonetization();
   const { data, isLoading } = useQuery({ queryKey: ['a-roles'], queryFn: () => get<{ roles: any[] }>('/hiring/admin/roles') });
   const roles = data?.roles ?? [];
   const refresh = () => { qc.invalidateQueries({ queryKey: ['a-roles'] }); qc.invalidateQueries({ queryKey: ['roles'] }); };
@@ -28,13 +29,13 @@ export default function Roles() {
     } catch (e) { toast((e as Error).message, 'error'); }
   }
   return (
-    <AdminPage title="Casting roles" intro="Each role is a separate registration users can buy. Its price, validity, requirements and form are all configured here."
-      actions={<Link to="/admin/roles/new" className="btn btn-gold"><Icon name="plus" size={18} /> New role</Link>}>
+    <AdminPage title="Casting roles" intro="Each role is a separate registration. Its validity, requirements and form are configured here."
+      actions={<Link to="/admin/roles/new" className="btn btn-primary"><Icon name="plus" size={18} /> New role</Link>}>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th style={{ width: 90 }}>Order</th><th>Role</th><th>Status</th><th>Price</th><th>Validity</th><th>Registration form</th><th>Active</th><th /></tr></thead>
+          <thead><tr><th style={{ width: 90 }}>Order</th><th>Role</th><th>Status</th>{paid && <th>Price</th>}<th>Validity</th><th>Registration form</th><th>Active</th><th /></tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={8} className="muted">Loading…</td></tr>}
+            {isLoading && <tr><td colSpan={paid ? 8 : 7} className="muted">Loading…</td></tr>}
             {roles.map((r, i) => (
               <tr key={r.id} className="clickable" onClick={() => nav(`/admin/roles/${r.id}`)}>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -43,9 +44,9 @@ export default function Roles() {
                     <button className="icon-btn" disabled={i === roles.length - 1} onClick={() => move(i, 1)} aria-label="Move down"><Icon name="chevronDown" size={16} stroke={2} /></button>
                   </div>
                 </td>
-                <td><span className="role-cell"><Photo className="ph" src={photo(r.coverImageUrl, 200)} alt="" /><span><strong>{r.name}</strong><span className="sub">/{r.slug}</span></span></span></td>
+                <td><span className="role-cell"><IconTile name={r.icon ?? 'mask'} size="sm" /><span><strong>{r.name}</strong><span className="sub">/{r.slug}</span></span></span></td>
                 <td><Status status={r.status} label={r.status === 'draft' ? 'Unpublished' : undefined} /></td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}><strong>{money(r.feeCents, r.currency)} {r.currency}</strong><span className="sub">{r.taxRateBps ? `+ ${r.taxRateBps / 100}% ${r.taxLabel ?? 'tax'}` : 'No tax'}</span></td>
+                {paid && <td className="num" style={{ whiteSpace: 'nowrap' }}><strong>{money(r.feeCents, r.currency)} {r.currency}</strong><span className="sub">{r.taxRateBps ? `+ ${r.taxRateBps / 100}% ${r.taxLabel ?? 'tax'}` : 'No tax'}</span></td>}
                 <td style={{ whiteSpace: 'nowrap' }}>{validity(r.validityValue, r.validityUnit)}</td>
                 <td>{r.formName ? <>{r.formName}{!r.formPublished && <span className="sub" style={{ color: 'var(--danger)' }}>Not published</span>}</> : <span style={{ color: 'var(--danger)' }}>None assigned</span>}</td>
                 <td className="num">{r.activeCount}<span className="sub">{r.registrationCount} total</span></td>

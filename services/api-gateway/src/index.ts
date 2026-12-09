@@ -7,6 +7,7 @@ import { importSPKI, jwtVerify } from 'jose';
 import { randomUUID } from 'node:crypto';
 import { AppError, createLogger, createRedis, runService, sendError, type UserRole } from '@ccs/shared';
 import { config } from './config.js';
+import { createSiteGate } from './site-gate.js';
 import { UPSTREAMS, castingMayAccess, isAdminPath, isInternal, isPublic, needsVerifiedEmail, rateLimitFor } from './policy.js';
 
 const log = createLogger('api-gateway', config.LOG_LEVEL);
@@ -45,6 +46,13 @@ await app.register(rateLimit, {
   errorResponseBuilder: (req, ctx) => ({ statusCode: 429, error: { code: 'RATE_LIMITED', message: `Too many requests. Try again in ${Math.ceil(ctx.ttl / 1000)}s.`, requestId: req.id } }),
 });
 
+const siteGate = createSiteGate({
+  passcode: config.SITE_PASSCODE,
+  secret: config.INTERNAL_API_KEY,
+  secureCookie: config.APP_ENV === 'production',
+  redis,
+});
+
 // Stricter limits for sensitive endpoints (per IP, sliding one-minute window).
 app.addHook('onRequest', async (req) => {
   const path = req.url.split('?')[0];
@@ -72,6 +80,8 @@ app.addHook('preHandler', async (req) => {
   const path = req.url.split('?')[0];
   if (path === '/health') return;
   if (isInternal(path)) throw new AppError('NOT_FOUND', 'Not found');
+  if (siteGate.isExempt(path)) return;
+  if (!siteGate.isUnlocked(req.headers.cookie)) throw new AppError('FORBIDDEN', 'Enter the site passcode to continue', { reason: 'site_locked' });
   const identity = await identify(req);
   if (!isPublic(req.method, path)) {
     if (!identity) throw new AppError('UNAUTHENTICATED', req.headers.authorization ? 'Your session has expired' : 'Authentication required');
@@ -88,6 +98,8 @@ app.addHook('preHandler', async (req) => {
 
 app.setErrorHandler((err, req, reply) => sendError(err, req, reply));
 app.setNotFoundHandler((req, reply) => sendError(new AppError('NOT_FOUND', 'Not found'), req, reply));
+
+siteGate.register(app);
 
 for (const u of UPSTREAMS) {
   await app.register(proxy, {

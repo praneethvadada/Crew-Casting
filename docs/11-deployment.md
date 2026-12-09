@@ -142,10 +142,10 @@ Then:
    cd /opt/ccs
    docker compose run --rm auth node dist/seed.js      # first super admin (SEED_ADMIN_* in .env)
    docker compose run --rm account node dist/seed.js   # legal documents (drafts — replace after legal review)
-   docker compose run --rm hiring node dist/seed.js    # master form, roles, image placeholders
+   docker compose run --rm hiring node dist/seed.js    # master form and roles
    ```
 3. Sign in at `/admin/login`, change the admin password, then remove `SEED_ADMIN_PASSWORD` from `.env`.
-4. **Placeholder images** are hidden in production. Upload approved photography under **Imagery & rights**.
+4. The website shows no photographs, so there is nothing to upload. The image library under **Imagery & rights** is kept for later use.
 
 ## Environments
 
@@ -153,7 +153,7 @@ Then:
 |---|---|---|---|
 | Runs with | `docker-compose.dev.yml` + `npm run dev` | `docker-compose.yml`, `APP_ENV=staging` | `docker-compose.yml`, `APP_ENV=production` |
 | Payments | mock | Stripe **test** mode (mock also allowed) | Stripe live (mock refused) |
-| Placeholder images | shown | shown (add `CSP_EXTRA_SOURCES=https://images.unsplash.com`) | hidden |
+| Website photographs | none | none | none |
 | S3 | SeaweedFS | `ccs-media-staging` | `ccs-media-prod` |
 | Secrets | `npm run keys` | own set | own set |
 
@@ -203,6 +203,29 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 
 **Server load:** the first build takes 5–10 minutes of CPU, and other services keep running. The running containers use the same CPU and memory caps as production.
 
+### Preview on the real domain (HTTPS)
+
+Since 2026-12-02 the preview is also served at `https://canadacastingstudio.com` and `https://www.canadacastingstudio.com`. It is still the test-data preview (mock payments, Mailpit, media on the server), so **do not use it for real customers**. Port 18090 stays published (`0.0.0.0:18090`) but the app now only accepts the domain as its origin.
+
+How it is wired (server-side only, nothing in the repository):
+- **DNS:** GoDaddy is the DNS host (nameservers `ns31/ns32.domaincontrol.com`). Records added: `A @ → 200.141.2.165` and `CNAME www → @`. The default NS and SOA records are untouched.
+- **Host Nginx:** `/etc/nginx/sites-available/zz-ccs.conf`, linked into `sites-enabled`, listening on 80 and 443 for both names. It proxies to `http://127.0.0.1:18090` with `Host`, `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Proto $scheme`, and `client_max_body_size 100m`. The preview serves S3 uploads on the same port, so the 6 MB limit of the production template is too small here. The file name starts with `zz-` so it loads last.
+- **TLS:** Let's Encrypt, made by `certbot --nginx -d canadacastingstudio.com -d www.canadacastingstudio.com --redirect`. Certbot edited only `zz-ccs.conf` (adds the 443 block and the HTTP→HTTPS redirect). Certificates are in `/etc/letsencrypt/live/canadacastingstudio.com/` and renew automatically. Check with `certbot renew --dry-run`.
+- **App settings** in `.env.preview`: `PUBLIC_WEB_URL=https://canadacastingstudio.com`, `S3_PUBLIC_ENDPOINT=https://canadacastingstudio.com`, `CORS_ORIGINS=https://canadacastingstudio.com,https://www.canadacastingstudio.com`. `JWT_ISSUER` was left as the old URL. Use the bare domain (not `www`) to sign in or upload, since cookies and S3 URLs are tied to it. `COOKIE_SECURE` stays `false` in the preview.
+- **Other things on this server (not ours, never touch):** other sites in `sites-enabled` (`rchat-*`, `rw`) and `conf.d/castingstudio.conf` (a static design page on port 13009).
+
+**Fixed 2026-12-03: HTML 502 on sign-in after `preview.sh up`.** `up` now force-recreates `web` itself. If you see it on a server that still has the older script (run `git pull`), the cause and manual fix are below. When `up` recreates the backend containers but not `web`, the web container's Nginx keeps the gateway's old internal IP. Every `/api` call then returns an HTML `502 Bad Gateway`, the sign-in page shows `Unexpected token '<' … is not valid JSON`, and `up` ends with "Not healthy yet". Fix, which only touches `ccs-preview`:
+
+```bash
+docker restart ccs-preview-web-1
+# if that is not enough (for example after editing .env.preview):
+docker compose -p ccs-preview --env-file .env.preview -f docker-compose.yml -f infra/preview/docker-compose.preview.yml up -d --force-recreate --no-deps web
+```
+
+To change the preview's address in future: edit the three variables above (keep a backup of `.env.preview`), run `sh infra/preview/preview.sh up`, then restart `web` as above.
+
+**Undo the domain setup:** `rm /etc/nginx/sites-enabled/zz-ccs.conf && nginx -t && systemctl reload nginx`. The certificate can stay (or `certbot delete --cert-name canadacastingstudio.com`), and the DNS records are removed in GoDaddy.
+
 ## Operations cheat-sheet (on the server, in `/opt/ccs`)
 
 | Task | Command |
@@ -244,3 +267,6 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 - **Transcoding:** add `media-worker` replicas, or move them to a second machine.
 - **Postgres and Redis:** move to managed Postgres (RDS) and managed Redis. Only the connection URLs change.
 - **Hosting:** the same images run on EC2 or Kubernetes.
+
+## Turning on the site passcode (2026-12-03)
+Add `SITE_PASSCODE=<code>` to the env file (`.env.preview` for the preview, `/opt/ccs/.env` for production), then recreate the stack (`sh infra/preview/preview.sh up` for the preview). Remove the value to open the site. The passcode is not stored in the repository.

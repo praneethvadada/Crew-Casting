@@ -132,7 +132,7 @@ export default function CastingProfile() {
       ) :
       <div className="banner">
         <span className="row gap-12"><Icon name="eye" size={20} /><span><strong>This is what casting professionals see.</strong> <span className="hide-mobile">Contact details, private answers and identity documents are never shown.</span></span></span>
-        <div className="row gap-8">{params.get('welcome') && <Link to="/studio/register" className="btn btn-gold btn-xs">Register for a role</Link>}<Link to="/studio/profile" className="btn btn-outline btn-xs">Edit profile</Link></div>
+        <div className="row gap-8">{params.get('welcome') && <Link to="/studio/register" className="btn btn-primary btn-xs">Register for a role</Link>}<Link to="/studio/profile" className="btn btn-outline btn-xs">Edit profile</Link></div>
       </div>
     } />
   );

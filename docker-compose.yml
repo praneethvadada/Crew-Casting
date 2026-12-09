@@ -104,6 +104,7 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-https://api.canadacastingstudio.com}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-ccs-platform}
       CORS_ORIGINS: ${CORS_ORIGINS:-${PUBLIC_WEB_URL}}
+      SITE_PASSCODE: ${SITE_PASSCODE:-}
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
     depends_on:
       redis: { condition: service_healthy }

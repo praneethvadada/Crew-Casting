@@ -5,6 +5,7 @@ import { Logo } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import { isAdminUser, useAuth } from '../../lib/auth';
 import { initials } from '../../lib/format';
+import { useMonetization } from '../../lib/monetization';
 
 const GROUPS: { label: string; items: { to: string; label: string; icon: string; end?: boolean; adminOnly?: boolean }[] }[] = [
   { label: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: 'grid', end: true, adminOnly: true }] },
@@ -37,6 +38,7 @@ export default function AdminLayout() {
   const loc = useLocation();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const { on: paid } = useMonetization();
   const admin = isAdminUser(user);
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => { if (!admin && (loc.pathname === '/admin' || loc.pathname === '/admin/')) nav('/admin/talent', { replace: true }); }, [admin, loc.pathname, nav]);
@@ -47,7 +49,7 @@ export default function AdminLayout() {
         <div className="brand"><Link to="/admin"><Logo height={96} /></Link><span className="muted xsmall">Casting operations</span></div>
         <nav aria-label="Operations">
           {GROUPS.map((g) => {
-            const items = g.items.filter((i) => admin || !i.adminOnly);
+            const items = g.items.filter((i) => (admin || !i.adminOnly) && (paid || i.to !== '/admin/payments'));
             if (!items.length) return null;
             return (
               <div key={g.label}>
@@ -62,9 +64,9 @@ export default function AdminLayout() {
         <div className="admin-top">
           <button className="btn btn-ghost btn-icon" onClick={() => setOpen(!open)} aria-label="Menu"><Icon name="menu" size={22} /></button>
           <div className="row gap-16" style={{ marginLeft: 'auto' }}>
-            <Link to="/" className="btn btn-ghost btn-sm" target="_blank"><Icon name="external" size={16} /> View website</Link>
+            <Link to="/" className="btn btn-ghost btn-sm" target="_blank" aria-label="View website"><Icon name="external" size={16} /> <span className="hide-mobile">View website</span></Link>
             <span className="person"><span className="avatar">{initials(name)}</span><span className="hide-mobile"><strong>{name}</strong><span>{user?.role === 'super_admin' ? 'Super administrator' : user?.role === 'admin' ? 'Administrator' : 'Casting professional'}</span></span></span>
-            <button className="btn btn-ghost btn-sm" onClick={async () => { await logout(); qc.clear(); nav('/admin/login'); }}><Icon name="logout" size={16} /> Sign out</button>
+            <button className="btn btn-ghost btn-sm" aria-label="Sign out" onClick={async () => { await logout(); qc.clear(); nav('/admin/login'); }}><Icon name="logout" size={16} /> <span className="hide-mobile">Sign out</span></button>
           </div>
         </div>
         <div className="admin-body"><Outlet /></div>

@@ -1,16 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Icon } from '../../components/Icon';
+import { Icon, IconTile, ROLE_ICONS } from '../../components/Icon';
 import { Confirm, ErrorNote, PageLoading, Spinner, Status, useToast } from '../../components/ui';
 import { get, patch, post } from '../../lib/api';
 import { money, moneyExact, validity } from '../../lib/format';
 import { quote } from '../../lib/pricing';
-import { CoverField } from './imagery-shared';
 import { AdminPage, Card, Field } from './kit';
+import { useMonetization } from '../../lib/monetization';
 
 const EMPTY = {
-  name: '', slug: '', tagline: '', description: '', coverImageId: '', coverImageUrl: '', requirements: [] as string[], visibility: 'public', requiresVerification: false,
+  name: '', slug: '', icon: 'mask', tagline: '', description: '', requirements: [] as string[], visibility: 'public', requiresVerification: false,
   formId: '', currency: 'CAD', fee: '0', renewalFee: '', taxPct: '13', taxLabel: 'HST', discountType: 'none', discountValue: '0', discountEndsAt: '',
   validityValue: '12', validityUnit: 'month', expiringSoonDays: '30',
 };
@@ -18,7 +18,7 @@ type FormState = typeof EMPTY;
 
 function fromRole(r: any): FormState {
   return {
-    name: r.name, slug: r.slug, tagline: r.tagline ?? '', description: r.description ?? '', coverImageId: r.coverImageId ?? '', coverImageUrl: r.coverImageUrl ?? '', requirements: r.requirements ?? [],
+    name: r.name, slug: r.slug, icon: r.icon ?? 'mask', tagline: r.tagline ?? '', description: r.description ?? '', requirements: r.requirements ?? [],
     visibility: r.visibility, requiresVerification: r.requiresVerification, formId: r.formId ?? '', currency: r.currency, fee: String(r.feeCents / 100),
     renewalFee: r.renewalFeeCents != null ? String(r.renewalFeeCents / 100) : '', taxPct: String(r.taxRateBps / 100), taxLabel: r.taxLabel ?? '',
     discountType: r.discountType, discountValue: String(r.discountType === 'percent' ? r.discountValue / 100 : r.discountValue / 100),
@@ -28,6 +28,7 @@ function fromRole(r: any): FormState {
 const cents = (s: string) => Math.round(Number(s || 0) * 100);
 
 export default function RoleEditor() {
+  const { on: paid } = useMonetization();
   const { id } = useParams();
   const isNew = id === 'new';
   const nav = useNavigate();
@@ -44,6 +45,7 @@ export default function RoleEditor() {
   useEffect(() => { if (role.data) { setF(fromRole(role.data.role)); setDirty(false); } }, [role.data]);
   if (!isNew && !role.data) return <PageLoading />;
   const r = role.data?.role;
+  const regCount: number = role.data?.stats.reduce((n: number, s: any) => n + s.n, 0) ?? 0;
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => { setF((x) => ({ ...x, [k]: v })); setDirty(true); };
   const inp = (k: keyof FormState) => ({ value: f[k] as string, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => set(k, e.target.value as any) });
 
@@ -60,7 +62,7 @@ export default function RoleEditor() {
     setBusy(true); setError(null);
     try {
       const body = {
-        name: f.name, ...(f.slug ? { slug: f.slug } : {}), tagline: f.tagline || null, description: f.description || null, coverImageId: f.coverImageId || null,
+        name: f.name, ...(f.slug ? { slug: f.slug } : {}), icon: f.icon, tagline: f.tagline || null, description: f.description || null,
         requirements: f.requirements, visibility: f.visibility, requiresVerification: f.requiresVerification, formId: f.formId || null, currency: f.currency,
         ...pricing, taxLabel: f.taxLabel || null, validityValue: Number(f.validityValue), validityUnit: f.validityUnit, expiringSoonDays: Number(f.expiringSoonDays),
       };
@@ -83,11 +85,11 @@ export default function RoleEditor() {
 
   return (
     <AdminPage title={isNew ? 'New casting role' : f.name || 'Role'} crumbs={[{ to: '/admin/roles', label: 'Casting roles' }]}
-      intro={isNew ? 'Create the role, set its price and validity, assign a registration form, then publish.' : <span className="row gap-12 wrap"><Status status={r.status} label={r.status === 'draft' ? 'Unpublished' : undefined} /><span>{role.data?.stats.reduce((n: number, s: any) => n + s.n, 0)} registrations</span><span>Public address /casting-roles/{r.slug}</span></span>}
+      intro={isNew ? 'Create the role, set its price and validity, assign a registration form, then publish.' : <span className="row gap-12 wrap"><Status status={r.status} label={r.status === 'draft' ? 'Unpublished' : undefined} /><span>{regCount} registration{regCount === 1 ? '' : 's'}</span><span>Public address /casting-roles/{r.slug}</span></span>}
       actions={<>
         {!isNew && r.status !== 'archived' && <button className="btn btn-ghost btn-sm" onClick={() => setArchive(true)}>Archive</button>}
         {!isNew && (r.status === 'published' ? <button className="btn btn-outline btn-sm" onClick={() => action('unpublish')}>Unpublish</button> : <button className="btn btn-dark btn-sm" onClick={() => action('publish')}>Publish</button>)}
-        <button className="btn btn-gold btn-sm" onClick={save} disabled={busy || !f.name || (!dirty && !isNew)}>{busy ? <Spinner size={16} /> : isNew ? 'Create role' : 'Save changes'}</button>
+        <button className="btn btn-primary btn-sm" onClick={save} disabled={busy || !f.name || (!dirty && !isNew)}>{busy ? <Spinner size={16} /> : isNew ? 'Create role' : 'Save changes'}</button>
       </>}>
       <ErrorNote error={error} />
       <div className="editor" style={{ marginTop: error ? 20 : 0 }}>
@@ -117,15 +119,18 @@ export default function RoleEditor() {
             </div>
           </Card>
 
-          <Card title="Imagery">
-            <CoverField
-              imageId={f.coverImageId || null}
-              imageUrl={f.coverImageUrl || null}
-              onChange={(img) => { set('coverImageId', img?.id ?? ''); set('coverImageUrl', img?.url ?? ''); }}
-              hint="One photograph for the role page and the registration requirements. Choose from the image library, where its rights are recorded. Lists across the site are typographic and show no image."
-            />
+          <Card title="Icon">
+            <p className="muted" style={{ marginBottom: 14 }}>Shown on the role's card on the website and in the studio. Choose the one that fits the role best.</p>
+            <div className="icon-picker" role="radiogroup" aria-label="Role icon">
+              {ROLE_ICONS.map((i) => (
+                <button key={i.value} type="button" role="radio" aria-checked={f.icon === i.value} aria-label={i.label} title={i.label} className={f.icon === i.value ? 'on' : ''} onClick={() => set('icon', i.value)}>
+                  <Icon name={i.value} size={26} />
+                </button>
+              ))}
+            </div>
           </Card>
 
+          {paid && (
           <Card title="Pricing">
             <div className="form-grid">
               <Field label="Registration fee"><div className="input-affix"><span>$</span><input className="input" type="number" min={0} step="0.01" {...inp('fee')} style={{ paddingLeft: 36 }} /></div></Field>
@@ -139,13 +144,14 @@ export default function RoleEditor() {
               {f.discountType !== 'none' && <Field label="Discount ends" hint="Optional"><input className="input" type="date" {...inp('discountEndsAt')} /></Field>}
             </div>
           </Card>
+          )}
 
           <Card title="Validity">
             <div className="form-grid">
               <Field label="Registration lasts"><div className="pair"><input className="input" type="number" min={1} {...inp('validityValue')} /><select className="select" {...inp('validityUnit')}><option value="day">Days</option><option value="month">Months</option><option value="year">Years</option></select></div></Field>
               <Field label="Renewal reminder" hint="Days before expiry when the registration shows as “Expiring soon” and reminders are sent."><input className="input" type="number" min={1} max={365} {...inp('expiringSoonDays')} /></Field>
             </div>
-            <p className="muted" style={{ marginTop: 14 }}>Expiry is calculated automatically from the activation date. Existing registrations keep the validity they paid for.</p>
+            <p className="muted" style={{ marginTop: 14 }}>Expiry is calculated automatically from the activation date. Existing registrations keep their original validity.</p>
           </Card>
 
           <Card title="Registration">
@@ -156,7 +162,7 @@ export default function RoleEditor() {
               <Field label="Visibility"><select className="select" {...inp('visibility')}><option value="public">Listed publicly</option><option value="hidden">Hidden (direct link only)</option></select></Field>
               <label className="switch full" style={{ gridColumn: '1 / -1' }}>
                 <input type="checkbox" checked={f.requiresVerification} onChange={(e) => set('requiresVerification', e.target.checked)} /><span className="track" />
-                <span><strong>Require verification before activation</strong><br /><span className="muted xsmall">After payment, our team reviews the registration before it becomes active.</span></span>
+                <span><strong>Require verification before activation</strong><br /><span className="muted xsmall">After submission, our team reviews the registration before it becomes active.</span></span>
               </label>
             </div>
             <div className="row gap-12" style={{ marginTop: 16 }}>
@@ -171,16 +177,18 @@ export default function RoleEditor() {
             <header><h2>Preview</h2><span className="muted xsmall">As users see it</span></header>
             <div className="body stack gap-16">
               <div className="preview-row">
-                <div className="stack gap-4"><span className="name">{f.name || 'Role name'}</span><span className="muted small">{f.tagline || 'Tagline shown in the casting categories list'}</span></div>
-                <div className="terms"><strong>{money(q.subtotalCents, f.currency)} {f.currency}</strong><span>{validity(Number(f.validityValue) || 1, f.validityUnit)}</span></div>
+                <div className="row gap-16"><IconTile name={f.icon} /><div className="stack gap-4"><span className="name">{f.name || 'Role name'}</span><span className="muted small">{f.tagline || 'Tagline shown in the casting categories list'}</span></div></div>
+                <div className="terms">{paid && <strong>{money(q.subtotalCents, f.currency)} {f.currency}</strong>}<span>{validity(Number(f.validityValue) || 1, f.validityUnit)}</span></div>
               </div>
+              {paid && (
               <div className="ticket-rows">
                 <div><span>Registration fee</span><strong>{moneyExact(q.subtotalCents, f.currency)}</strong></div>
                 {q.discountCents > 0 && <div><span>Discount</span><strong>−{moneyExact(q.discountCents, f.currency)}</strong></div>}
                 {q.taxCents > 0 && <div><span>{f.taxLabel || 'Tax'}</span><strong>{moneyExact(q.taxCents, f.currency)}</strong></div>}
                 <div className="total"><span>User pays</span><strong style={{ fontSize: 36 }}>{money(q.totalCents, f.currency)}</strong></div>
               </div>
-              {dirty && <p className="muted xsmall">Unsaved changes. Price changes apply to new checkouts only.</p>}
+              )}
+              {dirty && <p className="muted xsmall">Unsaved changes. {paid ? 'Price changes apply to new checkouts only.' : ''}</p>}
             </div>
           </div>
         </div>

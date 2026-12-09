@@ -12,7 +12,7 @@
 npm install
 npm run keys          # writes .env from .env.example with fresh dev secrets (JWT keys, DB/S3 passwords, admin password)
 npm run infra:up      # Postgres 17 (5 DBs), Redis 7, SeaweedFS (S3 on :9000), Mailpit (:1025 SMTP, :8025 UI)
-npm run seed          # migrations + super admin, legal docs, master form, 8 roles with forms, image placeholders
+npm run seed          # migrations + super admin, legal docs, master form, 8 roles with forms
 npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 ```
 
@@ -47,7 +47,7 @@ npm run dev           # all 6 backend services (tsx watch) + web (Vite :5173)
 
 **Preview on a server:** `sh infra/preview/preview.sh up <server-ip> [port]` (see [11-deployment.md](11-deployment.md#preview-on-the-servers-ip-and-a-port-test-data-only)).
 
-## What the smoke test covers (77 checks)
+## What the smoke test covers (92 checks)
 
 1. **Public catalogue:**
    - roles and legal documents load;
@@ -106,6 +106,7 @@ Every service validates its env with zod at startup and exits on invalid config.
 | `PUBLIC_API_URL` | — | `http://localhost:4000` | Reserved |
 | `CORS_ORIGINS` | gateway | `http://localhost:5173` | Comma-separated |
 | `RATE_LIMIT_PER_MINUTE` | gateway | `300` | Global per-IP limit |
+| `SITE_PASSCODE` | gateway | empty | If set, visitors must enter it before the site opens. Not committed. |
 | `INTERNAL_API_KEY` | all | generated | ≥ 24 chars. Shared secret for service-to-service calls. |
 | `JWT_PRIVATE_KEY_B64` | auth | generated | Base64 PEM (PKCS8, P-256). **Only the auth service has it.** |
 | `JWT_PUBLIC_KEY_B64` | auth, gateway | generated | Base64 PEM (SPKI) |
@@ -148,7 +149,7 @@ Every service validates its env with zod at startup and exits on invalid config.
 | `CCS_SUBNET` | The project's private Docker network (default `172.30.50.0/24`); must not overlap other networks on the server |
 | `DOMAIN` | Nginx server name (standalone mode) |
 | `REGISTRY` / `IMAGE_TAG` | Which images to run; `deploy.sh` sets `IMAGE_TAG` |
-| `CSP_EXTRA_SOURCES` | Extra image hosts allowed by the CSP (staging placeholders) |
+| `CSP_EXTRA_SOURCES` | Extra image hosts allowed by the CSP (only needed if photographs from another host are ever shown; the current theme shows none) |
 | `BACKUP_S3_BUCKET`, `BACKUP_PREFIX`, `BACKUP_HOUR_UTC`, `BACKUP_SSE`, `BACKUP_AWS_*`, `BACKUP_S3_ENDPOINT` | Nightly backups |
 
 `S3_SSE` and `BACKUP_SSE` default to `AES256` in production. Set them to an empty value to disable encryption for S3-compatible test stores.
@@ -169,3 +170,6 @@ To run the production images locally, use `docker compose build`, then `docker c
 | Registration start returns `422 profile_incomplete` | This is by design: complete the Master Profile first |
 | Checkout returns `403 email_not_verified` | Verify the email; the code is in Mailpit |
 | Port 5432, 6379 or 9000 is already in use | Another local Postgres, Redis or MinIO is running. Stop it, or change the host ports in `docker-compose.dev.yml` and `.env`. |
+
+## Smoke test: passcode and monetization (2026-12-03)
+The test now has 92 checks. It turns monetization on for the paid journey, tests the free path at the end, and leaves it off. If the stack has a passcode, run it with `SITE_PASSCODE=… node infra/scripts/smoke.mjs`. It expects the seeded forms: extra required fields published on the local Master Profile make it fail at "master profile complete".

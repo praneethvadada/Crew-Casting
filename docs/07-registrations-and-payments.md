@@ -117,7 +117,19 @@ sequenceDiagram
     - **Approve** activates it, and the term starts at approval.
     - **Return** sends it to `form_completed` with a note that is shown to the talent and emailed.
 - **Renewal:** renewal opens once the registration is `expiring_soon` or `expired`, and checkout uses the renewal fee. The new term starts at the **current expiry date** if it is still in the future, otherwise now. So renewing early never loses paid days.
-- **Free role** (fee 0): `POST /me/registrations/:id/activate-free` goes straight through `payment_pending → paid → active`.
+- **Free activation** (`POST /me/registrations/:id/activate-free`), used for fee-0 roles and for every role while monetization is off: `payment_pending → paid → active`, or `→ under_verification` if the role requires verification. It also renews an expiring or expired registration, extending from the current expiry. No payment or paid-term record is created.
+
+## Monetization switch
+**Admin → Settings → Monetization** (`monetizationEnabled`), **off by default**.
+
+| | Off | On |
+|---|---|---|
+| Prices, fees, receipts, revenue | Hidden everywhere (public site, studio, admin, CSV export); payment pages redirect | Shown |
+| Public API amounts | Zeroed | Real |
+| Checkout | Refused (409) | Normal payment flow |
+| Registration | Free activation | Paid (fee-0 roles stay free) |
+
+Role prices are kept while off and apply again when switched on. Past payment records are only hidden. Legal documents and notifications already sent are not rewritten.
 
 ## Refunds
 

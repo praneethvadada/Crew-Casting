@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-09-28
+**Last updated:** 2026-12-09
 
 **Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally, including a shared-server mode for the owner's existing Hostinger VPS. Waiting on the server preparation, cloud accounts and GitHub secrets to go live.
 
@@ -11,10 +11,13 @@
 | End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass on the dev stack (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal). ✅ 81 / 81 on the preview stack (2026-09-29, fallback path without real video). |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
+| "Fresh green" theme (2026-12-09) | ✅ typecheck clean, end-to-end test 92/92 on fresh databases, pages checked in headless Chrome at desktop and phone width. Not deployed yet. |
+| Monetization switch + site passcode (2026-12-03) | ✅ typecheck clean, smoke 92/92 on fresh databases. Not deployed yet. |
+| Preview on the domain (2026-12-02) | ✅ `https://canadacastingstudio.com` and `www` return 200 over HTTPS (Let's Encrypt); login API answers with JSON. Still the test-data preview, not production. |
 | Form builder "draft not live" notice (2026-09-29) | ✅ checked in the browser |
 | Admin avatar initials centred (2026-09-29) | ✅ measured in the browser |
 | Footer re-aligned (2026-09-29) | ✅ checked in the browser at 1440px and 375px |
-| Browser QA after the Pearl Cinema redesign | ✅ homepage (desktop + mobile), sign-in, studio dashboard, admin Imagery & rights, new email template |
+| Browser QA after the "Fresh green" redesign (2026-12-09) | ✅ home, roles, sign-in and sign-up, legal, passcode screen, studio and admin pages (desktop), home, studio and admin on phone width, verification email. Not checked by eye: every admin sub-page, the payment pages with monetization on. |
 | Browser QA: payment, activation, messages and admin screens on mobile | ⏳ not yet |
 | Production deployment | 🟡 Dockerfile, compose, Nginx, backups, deploy script and CI/CD built; the production images passed 69/69 checks locally over HTTPS. Shared-server mode validated locally (compose profiles, `nginx -t` on both templates and on the host site file with nginx 1.24, loopback proxy test). Not live yet. |
 | CI/CD | 🟡 GitHub Actions workflows written; they start running on the next push to GitHub |
@@ -45,9 +48,9 @@ Across the backend there is a hash-chained audit log per service, events over Bu
 - **Public site:** landing, casting roles, role detail, legal pages, auth.
 - **Talent studio:** the enforced order is account → Master Profile → register as → requirements → role form + media → review → payment → active. Also included: casting profile, messages, payments/receipts, notifications, settings, media library.
 - **Admin panel:** dashboard, users, casting roles, form builder, **imagery & rights**, registrations and verification, payments and refunds, talent search, messages, media review, privacy & legal, audit log, settings.
-- **Image rights:** every website photograph comes from an admin image library that records owner, licence source and type, creator, restrictions, expiry and a licence document. Expired images and (in production) temporary placeholders are never served.
+- **Roles and images:** each casting role has an admin-chosen icon. The website shows no photographs; the admin image library (rights records, expiry, licence documents) is kept for later use.
 
-The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivory, Champagne Gold as a restrained accent, Muted Burgundy for emphasis and selected states. Type is DM Serif Display + Manrope. There is no dark theme anywhere, and photography is kept to a few meaningful images (the homepage has at most three). The official logo artwork is used unmodified.
+The design system is **"Fresh green"** (2026-12-09, chosen by the client): white pages with soft green washes, one green for actions and active states, rounded cards with hairline borders, outline icons in soft green circles and Inter type. There is no dark theme and no website photography. The official logo artwork is used unmodified. Rules: [10-frontend.md](10-frontend.md).
 
 ## Pending work
 
@@ -71,6 +74,11 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
 
   Steps are in [12-go-live-setup.md](12-go-live-setup.md#1a-shared-server-hostinger-vps). **Never run `server-setup.sh` on this server.**
 - [x] **Preview on the server (test data only):** `infra/preview/preview.sh`. It gives `http://<server-ip>:18090` over plain HTTP, with mock payments and local test storage and mailbox (D-29). Verified locally: 81/81 smoke checks. Change its admin with `preview.sh admin <email>` (the old admin is deactivated). **Remove it once production is live.**
+- [x] **Preview on the real domain over HTTPS (2026-12-02):** `canadacastingstudio.com` and `www` (GoDaddy DNS → VPS), host Nginx site `zz-ccs.conf` → `127.0.0.1:18090`, Let's Encrypt certificate (auto-renewing, expires 2027-03-02). The preview is still test data with mock payments and test email, so **keep real customers off it**. The admin is now `aneilcontractor@gmail.com`. See [11-deployment.md](11-deployment.md#preview-on-the-real-domain-https). The production plan (Cloudflare origin certificate, port 18080) is unchanged and still to do.
+- [x] **Monetization switch (off by default) and site passcode (2026-12-03).**
+- [ ] **Deploy to the preview** (monetization switch, site passcode and the "Fresh green" theme): commit, push, `git pull` on the server, set `SITE_PASSCODE` in `.env.preview`, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
+- [ ] **Eye check** of admin role editor, user detail, registration detail and settings with monetization off and on; legal documents still describe fees (with counsel).
+- [ ] **Move from the preview to production:** switch the domain from `zz-ccs.conf` → `:18090` to the production site file (`host-site.conf.template` → `:18080`, with the Cloudflare origin certificate or an equivalent), after the AWS, Stripe and email items below are done. Then run `preview.sh destroy`.
 - [ ] **Privacy Policy storage location:** the database is on the Hostinger VPS, outside Canada (D-28). Update the storage-location and cross-border wording in the legal documents before launch, with counsel.
 - [ ] **Server security (owner's decision; we do not change it):** on the shared server, MySQL is published on `0.0.0.0:3307` and `3309`; the Java apps on 8080–8083, `qa-backend` on 5100 and `qa-frontend` on 8090 are public. Consider limiting them to `127.0.0.1` or to trusted IPs. Our stack publishes only `127.0.0.1:18080`.
 - [ ] **VPS hardening (dedicated servers only):** scripted in `server-setup.sh` (ufw 22/80/443, key-only SSH, fail2ban, unattended upgrades; containers already non-root). It is not used on the shared Hostinger server.
@@ -93,9 +101,11 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
 ### P1 — needed soon after, or in parallel
 
 - [ ] **Legal review:** the Terms, Privacy Policy and Casting Visibility Consent were rewritten for a Canadian company (v2026.2: PIPEDA, Québec Law 25, CASL, provincial consumer protection, CAD/GST-HST, Stripe, Canadian data storage). Counsel must still review them and fill in the bracketed items: province of incorporation, registered address, Privacy Officer, refund policy, email provider, a French version for Québec, and whether provincial talent-agency rules restrict fees.
-- [ ] **Photography (required before launch):** every image is currently a temporary Unsplash placeholder, flagged in **Admin → Imagery & rights**. Replace each one with client-owned, commissioned or properly licensed photography, recording its rights and uploading the licence. Placeholders are automatically hidden when `APP_ENV=production`, so pages fall back to typographic layouts until real images are added.
-- [x] **Emails:** transactional email template restyled to the light Pearl palette.
+- [x] **Photography:** no longer needed. The "Fresh green" theme shows no website photographs, and the stock placeholders were archived (migration 005).
+- [x] **Emails:** the transactional email layout uses the "Fresh green" palette (2026-12-09).
 - [ ] **Malware scanning:** turn it on in production by adding a ClamAV container and setting `MALWARE_SCANNER=clamav`.
+- [x] **`preview.sh up` left the web container pointing at old backends** (HTML 502 on `/api`). Fixed 2026-12-03: `up` now force-recreates `web`. ⏳ Confirm on the server at the next `up`.
+- [ ] **Preview `JWT_ISSUER`** still holds `http://200.141.2.165:18090` (harmless; change it only together with a full sign-out).
 - [ ] **Mobile QA:** the talent studio (dashboard, registration, payment, activation, messages) and the admin panel.
 - [ ] **Accessibility:** a WCAG 2.1 AA pass (keyboard, focus, contrast, form labels, screen reader).
 - [ ] **Security hardening:**
@@ -133,7 +143,7 @@ The design system is **"Pearl Cinema"** (third brief): Pearl White and Warm Ivor
 | Header logo lockup | Currently the mark and wordmark side by side, cut from the official logo. Confirm, or supply an official horizontal version. |
 | Refund policy | Full or partial; the time window. Admin can already issue both. |
 | Hosting location | **Decided 2026-09-28:** the owner's existing Hostinger VPS, in shared mode (D-27, D-28). Hostinger has no Canadian data centre, so the database is outside Canada; media and backups stay in AWS Montréal. Still to confirm: the Privacy Policy wording naming the VPS country (with counsel). A later move to a Canadian VPS needs no code changes. |
-| Domain cut-over | `canadacastingstudio.com` currently serves a **GoDaddy Website Builder** site (seen 2026-09-29). Pointing it at the VPS replaces that site. Decide whether to launch on the main domain or a subdomain first. Before moving the nameservers to Cloudflare, check that every existing DNS record (especially **MX/TXT for email**) is copied, so email keeps working. |
+| Domain cut-over | **Partly done 2026-12-02:** `canadacastingstudio.com` and `www` now point at the VPS (A record + CNAME in GoDaddy DNS, which stays the DNS host; the previous GoDaddy Website Builder site is replaced) and serve the **preview**. Still open: whether and when to launch production on it. DNS was not moved to Cloudflare. Check MX/TXT records before ever moving nameservers. Decide whether to launch on the main domain or a subdomain first. Before moving the nameservers to Cloudflare, check that every existing DNS record (especially **MX/TXT for email**) is copied, so email keeps working. |
 | Data retention details | The Privacy Policy defaults are 30 days after a deletion request, six years for tax records and 30-day backups. Confirm them. |
 | Manual verification | Which roles require it. Currently only Stunt Performer. |
 | Real prices and validity | Seeded as examples (CAD, 13% HST). All are editable in admin. |

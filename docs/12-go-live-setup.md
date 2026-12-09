@@ -202,7 +202,7 @@ To change a setting later, update `.env.production`, paste it into the `PRODUCTI
       - If `nginx -t` fails, nothing has changed yet. Undo with `rm /etc/nginx/sites-enabled/zz-ccs.conf` and look at the error.
 4. Open `https://<your-domain>`. Sign in at `/admin/login` with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env.production`, and **change the password immediately** (Settings).
 5. In the admin panel:
-   - **Imagery & rights:** upload approved photography (placeholders never show in production).
+   - **Casting roles:** pick each role's icon (the website uses icons, not photographs).
    - **Casting roles:** set real prices and validity periods.
    - **Privacy & legal:** publish counsel-reviewed legal text as a new version. On the Hostinger VPS, make sure it states where the database is.
 6. Run one real payment in Stripe test mode end to end before switching to live keys.
@@ -227,4 +227,4 @@ To change a setting later, update `.env.production`, paste it into the `PRODUCTI
 - [ ] Stripe: account verified; restricted key and webhook secret created (test first, then live)
 - [ ] GitHub: the 5 secrets and 2 variables set
 - [ ] First deploy done with "Seed initial data"; host Nginx site added and `nginx -t` passed (shared server); admin password changed
-- [ ] Real photography uploaded; prices confirmed; legal text reviewed by counsel (including where the data is stored)
+- [ ] Prices confirmed; legal text reviewed by counsel (including where the data is stored)

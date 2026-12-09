@@ -85,7 +85,7 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
 - The `quote()` function in `@ccs/shared` (mirrored on the client) is the single pricing formula.
 - The price and validity paid are snapshotted onto the registration at checkout.
 
-### D-16: "Pearl Cinema" design system (third brief)
+### D-16: "Pearl Cinema" design system (third brief) — superseded by D-33
 - **Supersedes D-12.** Pearl White `#FCFBF7` backgrounds, Warm Ivory `#F6F0E5` alternate surfaces, Champagne Gold `#C89B3C` / Soft Gold `#D6B66A` as restrained accents, Muted Burgundy `#7A3540` only for emphasis and selected states, Warm Taupe `#81796D` for neutral lines.
 - **Fonts:** DM Serif Display for headings, Manrope for everything else. DM Serif has one weight, so `font-synthesis-weight: none` prevents faux bold.
 - **No dark theme at all:** the footer, lightbox, toasts and admin are all light. Near-black `--ink` is used for text only.
@@ -181,4 +181,25 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
   - Local SeaweedFS and Mailpit behind the same port; mock payments; no backups.
   - The same isolation rules as D-27: own project, subnet and caps, a port check, and label-filtered pruning.
 - **Limits:** passwords travel unencrypted, media is stored on the server outside Canada, and anyone with the address can open it. Never use real people's data in it. Remove it (`preview.sh destroy`) once the real site is live.
+
+### D-30: Put the preview on the real domain with Let's Encrypt (2026-12-02)
+- **Context:** the owner's network blocked port 18090, and they wanted the domain (apex and `www`) over HTTPS before production exists. Their DNS is at GoDaddy, and certbot was already installed on the shared server for the other sites.
+- **Decision:** keep GoDaddy as the DNS host (A + CNAME), and add one host Nginx site file (`zz-ccs.conf`) proxying to the preview on `127.0.0.1:18090`, with a Let's Encrypt certificate from `certbot --nginx`. Update `PUBLIC_WEB_URL`, `CORS_ORIGINS` and `S3_PUBLIC_ENDPOINT` in `.env.preview` to the domain.
+- **Why not the documented production path:** that needs Cloudflare (nameservers moved from GoDaddy), a Cloudflare origin certificate and the production stack on port 18080, which in turn needs the AWS, Stripe and email accounts. None exist yet. Moving nameservers also risks existing email (MX/TXT) records.
+- **Consequences:** the data is still test data and stored outside Canada (D-28, D-29), so real customers must not use it. When production goes live, replace this site file with the production one (D-27) and remove the preview. Let's Encrypt renewal depends on port 80 staying reachable for the domain.
+
+### D-31: Monetization is a platform switch, off by default (2026-12-03)
+- **Decision:** one admin setting hides all amounts and makes every registration free through the existing free-activation path. Role prices are retained. This keeps the rule that everything is admin-configurable.
+- **Rejected:** hiding prices in the web app only, which would still charge at checkout.
+
+### D-32: Site passcode enforced at the API gateway (2026-12-03)
+- **Decision:** an optional environment passcode with a keyed-hash cookie, checked by the gateway, so skipping the web screen shows no data.
+- **Rejected:** a check in the browser only (the code would be in the bundle and easy to skip), and Nginx basic auth (host configuration on a shared server).
+
+### D-33: "Fresh green" theme replaces "Pearl Cinema"; no website photographs (2026-12-09)
+- **Supersedes D-12 and D-16** (the visual design). The client chose a clean, app-style look: white pages, soft green washes, one green for actions, rounded cards, outline icons and soft badges. Inter replaces DM Serif Display and Manrope.
+- **No photographs:** the website is built from type, cards and icons. Each role has an admin-chosen icon (`roles.icon`) instead of a cover photograph, which keeps roles admin-configurable.
+- **Image library kept, placeholders retired:** the rights-tracked library and its API stay (D-17), but the stock placeholders were archived by migration, not deleted, and are no longer seeded. If photographs return, they come from the library with a rights record.
+- **Consequences:** `CLAUDE.md` and `docs/10-frontend.md` now describe the new theme. Rules that banned cards, pills and badges no longer apply; "no dark theme", "no tiny text" and "no hard-coded image URLs" still do.
+- **Rejected:** only recolouring the old layout (the client wanted new designs), and deleting the image library (it is still part of the rights record).
 

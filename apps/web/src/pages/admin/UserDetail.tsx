@@ -10,10 +10,12 @@ import { date, dateTime, moneyExact } from '../../lib/format';
 import type { Asset } from '../../lib/upload';
 import { AdminPage, Card } from './kit';
 import { AnswersView } from './MasterProfileView';
+import { useMonetization } from '../../lib/monetization';
 
 const TABS = ['Overview', 'Master Profile', 'Role registrations', 'Media', 'Payments', 'History'] as const;
 
 export default function UserDetail() {
+  const { on: monetized } = useMonetization();
   const { id } = useParams();
   const { user: me } = useAuth();
   const qc = useQueryClient();
@@ -54,7 +56,7 @@ export default function UserDetail() {
           : <button className="btn btn-dark btn-sm" onClick={() => setStatus('active')}>Reactivate account</button>)}
       </>}>
       <div className="tabs" style={{ marginBottom: 28 }}>
-        {TABS.map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === 'Role registrations' && regs.data ? <span className="count">{regs.data.items.length}</span> : null}</button>)}
+        {TABS.filter((t) => monetized || t !== 'Payments').map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === 'Role registrations' && regs.data ? <span className="count">{regs.data.items.length}</span> : null}</button>)}
       </div>
 
       {tab === 'Overview' && (
@@ -76,7 +78,7 @@ export default function UserDetail() {
               <dt>Joined</dt><dd>{dateTime(user.createdAt)}</dd>
               <dt>Last sign-in</dt><dd>{user.lastLoginAt ? dateTime(user.lastLoginAt) : '—'}</dd>
               <dt>Role registrations</dt><dd>{regs.data?.items.length ?? '—'} ({regs.data?.items.filter((r) => ['active', 'expiring_soon'].includes(r.status)).length ?? 0} active)</dd>
-              <dt>Total paid</dt><dd>{moneyExact(paid, 'CAD')}</dd>
+              {monetized && <><dt>Total paid</dt><dd>{moneyExact(paid, 'CAD')}</dd></>}
             </dl>
           </Card>
           <Card title="Role registrations" action={<button className="link" onClick={() => setTab('Role registrations')}>View all</button>} flush>
@@ -98,10 +100,10 @@ export default function UserDetail() {
       {tab === 'Role registrations' && (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Role</th><th>Status</th><th>Started</th><th>Activated</th><th>Expires</th><th>Paid</th></tr></thead>
+            <thead><tr><th>Role</th><th>Status</th><th>Started</th><th>Activated</th><th>Expires</th>{monetized && <th>Paid</th>}</tr></thead>
             <tbody>
               {(regs.data?.items ?? []).map((r) => (
-                <tr key={r.id}><td><Link to={`/admin/registrations/${r.id}`} className="link">{r.role?.name}</Link></td><td><Status status={r.status} /></td><td>{date(r.createdAt, 'medium')}</td><td>{r.activatedAt ? date(r.activatedAt, 'medium') : '—'}</td><td>{r.expiresAt ? date(r.expiresAt, 'medium') : '—'}</td><td>{r.totalCents != null ? moneyExact(r.totalCents, r.currency ?? 'CAD') : '—'}</td></tr>
+                <tr key={r.id}><td><Link to={`/admin/registrations/${r.id}`} className="link">{r.role?.name}</Link></td><td><Status status={r.status} /></td><td>{date(r.createdAt, 'medium')}</td><td>{r.activatedAt ? date(r.activatedAt, 'medium') : '—'}</td><td>{r.expiresAt ? date(r.expiresAt, 'medium') : '—'}</td>{monetized && <td>{r.totalCents != null ? moneyExact(r.totalCents, r.currency ?? 'CAD') : '—'}</td>}</tr>
               ))}
               {regs.data?.items.length === 0 && <tr><td colSpan={6} className="muted">No role registrations.</td></tr>}
             </tbody>

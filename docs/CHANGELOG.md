@@ -4,6 +4,66 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-12-09: "Fresh green" theme for the whole web app
+
+**Why:** the owner's client chose a clean, app-style look (white and green, rounded cards, outline icons) over the earlier "Pearl Cinema" theme, and asked for the theme, colours, icons and images to change across the whole project, with unwanted images removed.
+
+**Changed:**
+- **Design system** (`apps/web/src/styles/*.css`, all rewritten): white surfaces, soft green washes, one green for actions, 16px-radius cards with hairline borders, soft rounded status badges, Inter only (no serif or italic headings), body text still at least 17px. The unused legacy colour names were removed. Rules are in `docs/10-frontend.md` and `CLAUDE.md`.
+- **Icons:** a new outline icon set (rounded strokes), `IconTile` (icon in a soft green circle) and the `ROLE_ICONS` list.
+- **Public site:** new home page (hero with an example studio preview, role cards, how it works, privacy, green call to action), role catalogue and role detail built from cards and icons, restyled sign-in and sign-up, header and footer. The `btn-gold` class is now `btn-primary`; durations read "12 months".
+- **Studio:** dashboard header with an avatar and a "My studio" grid of link tiles, role cards with icons, a card grid for "Register as", icon tab bar on phones, restyled wizard, messages, media, casting profile and activation (a check seal replaces the portrait).
+- **Admin:** new sidebar, KPI tiles, tables, form builder, role editor with an **icon picker**; long header labels hide on phones.
+- **Roles have an icon:** new column `roles.icon` (migration `004_role_icon.sql`, default `mask`, the eight seeded roles get their own); admins set it in the role editor; the API returns `icon`.
+- **No website photographs:** the home page, role pages, activation page and admin role list no longer show any. Migration `005_retire_placeholder_photos.sql` archives the stock placeholder images and unlinks them from the website slots and role covers (nothing is deleted); the seed no longer creates them. The role editor's cover-image field and the `Editorial` components were removed. The Imagery & rights admin page is kept and says the current design does not use it.
+- **Emails:** the layout now uses the same palette (white card on a green wash, green button, sans-serif).
+- **Fixed on the way:** nested links on the sign-in and sign-up pages (React warning), the phone layout of the wizard overflowing, the missing `.dual` layout on the casting profile, and "1 registrations".
+
+**Verified:** typecheck clean in every workspace; end-to-end test 92 of 92 on fresh databases (two new checks: every role has an icon, an admin can change it). In headless Chrome at 1440px and 390px: home, role catalogue and detail, sign-in, sign-up, legal, passcode screen, studio (home, register, role requirements, wizard, role page, casting profile, media, messages, settings, activation) and admin (dashboard, roles, role editor, form builder, imagery, users, talent, settings), plus the verification email. **Not deployed.**
+
+---
+
+## 2026-12-03: Monetization switch (off by default) and site passcode
+
+**Why:** the owner wants no dollar amounts visible anywhere by default, and the website opened only after a passcode.
+
+**Changed:**
+- New setting `monetizationEnabled` (Admin → Settings), off by default. When off: amounts and payment screens are hidden across the public site, studio and admin; public API amounts are zeroed; checkout is refused; registrations activate and renew free.
+- `activate-free` now also requires a complete Master Profile and a published role, and sends verification-required roles to review (before, a fee-0 role skipped verification).
+- Optional `SITE_PASSCODE` gate in the gateway with a passcode screen in the web app. Compose, `.env.production.example` and `preview.sh` carry the variable.
+- Smoke test extended (passcode, monetization off and on, free activation with verification).
+
+**Verified:** typecheck clean; smoke test 92/92 on fresh temporary databases with the passcode set. In the browser: passcode screen then site; no amounts found on home, casting roles, a role page, signup, admin dashboard, roles, studio home, register-as and role requirements; admin and studio payment pages redirect. Not checked by eye: role editor lower sections, user and registration detail pages, settings toggle. **Not deployed.**
+
+---
+
+## 2026-12-03: `preview.sh up` recreates the web container
+
+**Why:** on 2026-12-02 `preview.sh up` recreated the backend containers but left `web` running. Its Nginx had resolved the gateway's address at start, so every `/api` call returned an HTML 502 and sign-in showed `Unexpected token '<' … is not valid JSON`.
+
+**Changed:** `infra/preview/preview.sh`: after `dc up -d --remove-orphans`, `up` now also runs `dc up -d --force-recreate --no-deps web`. Recreating (not just restarting) also applies changed settings such as `PUBLIC_WEB_URL`. Only project `ccs-preview` is affected. Docs: 11 (known issue now fixed), STATUS.
+
+**Verified:** `sh -n` syntax check passes. **Not yet run on the server**: the next `preview.sh up` there should finish with "Preview is running" and no manual restart.
+
+---
+
+## 2026-12-02: Preview served on the real domain over HTTPS
+
+**Why:** the owner could not open `http://200.141.2.165:18090` from a college network that blocks unusual ports, and wanted `canadacastingstudio.com` and `www.canadacastingstudio.com` to work over HTTPS.
+
+**Changed on the server (no code or repository files changed):**
+- **DNS (GoDaddy, which stays the DNS host):** `A @ → 200.141.2.165` and `CNAME www → @`. The existing NS and SOA records were left alone.
+- **Host Nginx:** one new site file, `/etc/nginx/sites-available/zz-ccs.conf` (linked into `sites-enabled`), for both names. It proxies to the preview's `127.0.0.1:18090` with `client_max_body_size 100m` (the preview proxies S3 uploads on the same port). Added after `nginx -t`, with a graceful `systemctl reload nginx`. No other site file was edited.
+- **TLS:** a free Let's Encrypt certificate for both names, made with `certbot --nginx -d canadacastingstudio.com -d www.canadacastingstudio.com --redirect` (certbot was already installed for the other sites). It added the 443 block and the HTTP→HTTPS redirect to `zz-ccs.conf` only, and renews itself (first expiry 2027-03-02). This is **not** the Cloudflare origin certificate that the production design uses.
+- **`.env.preview`:** `PUBLIC_WEB_URL` and `S3_PUBLIC_ENDPOINT` are now `https://canadacastingstudio.com`, and `CORS_ORIGINS` is both names. `JWT_ISSUER` still holds the old IP URL; it is only an identifier, and changing it would sign everyone out. A backup of the old file was kept as `.env.preview.bak-http`.
+- **Admin:** the super admin was replaced with `preview.sh admin`; the old `admin@preview.test` is deactivated.
+
+**Problem found:** after `preview.sh up` recreated the backend containers, the sign-in page showed `Unexpected token '<' … is not valid JSON`. The web container had not been recreated, so its Nginx kept the gateway's old internal address and returned `502 Bad Gateway` as HTML for every `/api` call. `up` also reported "Not healthy yet". Fix: `docker restart ccs-preview-web-1` (or `up -d --force-recreate --no-deps web`). See the new note in 11 and the P1 item in STATUS.
+
+**Verified (2026-12-02):** `dig` returns `200.141.2.165` for both names; `nginx -t` passes; `https://canadacastingstudio.com/healthz` and the `www` name return 200; a login request with a wrong password returns JSON `401 UNAUTHENTICATED` (before the restart it returned the 502 HTML page). The other sites on the server were not touched.
+
+---
+
 ## 2026-09-29: Admin avatar initials centred
 
 **Why:** the owner noticed the "SA" initials in the admin header avatar were not aligned: they were shifted to the top left and grey.

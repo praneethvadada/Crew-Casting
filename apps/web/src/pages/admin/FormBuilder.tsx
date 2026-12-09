@@ -133,7 +133,7 @@ export default function FormBuilder() {
           {editable ? (
             <>
               {published && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm({ title: 'Discard draft changes?', body: `The form will return to published version ${published.version}.`, run: () => run(() => del(`/hiring/admin/forms/${id}/draft`), 'Draft discarded') })}>Discard draft</button>}
-              <button className="btn btn-gold btn-sm" onClick={() => setPublishOpen(true)} disabled={busy}><Icon name="check" size={16} /> Publish</button>
+              <button className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)} disabled={busy}><Icon name="check" size={16} /> Publish</button>
             </>
           ) : <button className="btn btn-dark btn-sm" disabled={busy} onClick={() => run(() => post(`/hiring/admin/forms/${id}/draft`), 'Draft created — you can now edit')}><Icon name="edit" size={16} /> Edit form</button>}
         </div>
@@ -292,19 +292,19 @@ export default function FormBuilder() {
                 : 'Your changes are saved. Publish to make this form available to users.'}
           </p>
           <button className="btn btn-outline btn-sm" onClick={openPreview}><Icon name="eye" size={16} /> Preview</button>
-          <button className="btn btn-gold btn-sm" onClick={() => setPublishOpen(true)} disabled={busy}><Icon name="check" size={16} /> Publish version {draft?.version}</button>
+          <button className="btn btn-primary btn-sm" onClick={() => setPublishOpen(true)} disabled={busy}><Icon name="check" size={16} /> Publish version {draft?.version}</button>
         </div>
       )}
 
       {/* Preview */}
       <Modal open={!!preview} onClose={() => setPreview(null)} title={`Preview — ${d.form.name}`} eyebrow={editable ? `Draft v${draft?.version} as users will see it` : `Published v${published?.version}`} wide>
-        {preview && <div style={{ background: 'var(--ivory)', padding: 24, borderRadius: 8 }}><FormWizard form={preview} initialData={{}} context={{ role: d.roles[0]?.slug }} upload={{ context: 'general' }} railTitle={d.form.name} railEyebrow="Preview" onSubmit={async () => undefined} submitLabel="Submit (disabled in preview)" preview /></div>}
+        {preview && <div style={{ background: 'var(--green-wash)', padding: 24, borderRadius: 16 }}><FormWizard form={preview} initialData={{}} context={{ role: d.roles[0]?.slug }} upload={{ context: 'general' }} railTitle={d.form.name} railEyebrow="Preview" onSubmit={async () => undefined} submitLabel="Submit (disabled in preview)" preview /></div>}
       </Modal>
 
       {/* Publish */}
       <Modal open={publishOpen} onClose={() => setPublishOpen(false)} eyebrow="Publish" title={`Publish version ${draft?.version}?`} footer={<>
         <button className="btn btn-ghost" onClick={() => setPublishOpen(false)}>Cancel</button>
-        <button className="btn btn-gold" disabled={busy || d.problems.length > 0} onClick={() => run(async () => { await post(`/hiring/admin/forms/${id}/publish`, { notes: notes || undefined }); setPublishOpen(false); setNotes(''); }, 'Published — users now see the new version')}>{busy ? <Spinner size={16} /> : 'Publish now'}</button>
+        <button className="btn btn-primary" disabled={busy || d.problems.length > 0} onClick={() => run(async () => { await post(`/hiring/admin/forms/${id}/publish`, { notes: notes || undefined }); setPublishOpen(false); setNotes(''); }, 'Published — users now see the new version')}>{busy ? <Spinner size={16} /> : 'Publish now'}</button>
       </>}>
         <div className="stack gap-16">
           <p>New {d.form.kind === 'master_profile' ? 'profiles and edits' : 'registrations'} will use this version immediately. {d.submissions > 0 && `${d.submissions} existing submission(s) keep the version they were completed on.`}</p>

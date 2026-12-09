@@ -2,20 +2,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getFieldType } from '@ccs/shared/form-engine';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { Viewfinder } from '../../components/Editorial';
-import { Icon } from '../../components/Icon';
-import { ErrorNote, PageLoading, Photo, Spinner } from '../../components/ui';
+import { Icon, IconTile } from '../../components/Icon';
+import { ErrorNote, PageLoading, Spinner } from '../../components/ui';
 import { get, post } from '../../lib/api';
 import { money, moneyExact } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
-import { photo } from '../../lib/photos';
 import { useMyRegistrations, useProfile } from '../../lib/queries';
 import { ProfileGate } from './ProfileGate';
+import { useMonetization } from '../../lib/monetization';
 
 interface Req { role: any; steps: { title: string; description?: string; fields: { label: string; type: string; required: boolean; media?: any; conditional: boolean }[] }[] }
 
 /** Role requirements — shown before a registration begins. */
 export default function StartRegistration() {
+  const { on: paid } = useMonetization();
   const { slug } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -46,14 +46,13 @@ export default function StartRegistration() {
   return (
     <>
       <section className="page-band">
-        <div className="container role-head band">
-          <div className="stack gap-16">
-            <Link to="/studio/register" className="back"><Icon name="arrowLeft" size={18} /> All roles</Link>
-            <span className="eyebrow">Register as</span>
-            <h1 className="display-xl">{role.name}</h1>
-            {role.tagline && <p className="lede">{role.tagline}</p>}
+        <div className="container inner">
+          <Link to="/studio/register" className="back"><Icon name="arrowLeft" size={18} /> All roles</Link>
+          <div className="row gap-16">
+            <IconTile name={role.icon ?? 'mask'} size="lg" />
+            <div className="stack gap-8"><span className="eyebrow">Register as</span><h1 className="display-xl">{role.name}</h1></div>
           </div>
-          {role.coverImageUrl && <Photo className="band-photo" src={photo(role.coverImageUrl, 900)} alt={role.name} priority><Viewfinder /></Photo>}
+          {role.tagline && <p className="lede">{role.tagline}</p>}
         </div>
       </section>
       <div className="container role-body" style={{ paddingTop: 48 }}>
@@ -104,12 +103,14 @@ export default function StartRegistration() {
           <div className="display-m">{role.name}</div>
           <div className="ticket-rows">
             <div><span>Validity</span><strong>{role.validityLabel}</strong></div>
+            {paid && <>
             <div><span>Registration fee</span><strong>{moneyExact(role.quote.subtotalCents, role.currency)}</strong></div>
             {role.quote.taxCents > 0 && <div><span>{role.taxLabel ?? 'Tax'}</span><strong>{moneyExact(role.quote.taxCents, role.currency)}</strong></div>}
             <div className="total"><span>Total</span><strong>{money(role.quote.totalCents, role.currency)} <small>{role.currency}</small></strong></div>
+            </>}
           </div>
-          <button className="btn btn-gold btn-block" onClick={begin} disabled={busy}>{busy ? <Spinner size={18} /> : <>Begin {role.name} registration <Icon name="arrow" size={18} /></>}</button>
-          <p className="xsmall muted" style={{ textAlign: 'center' }}>You’ll review everything before paying.</p>
+          <button className="btn btn-primary btn-block" onClick={begin} disabled={busy}>{busy ? <Spinner size={18} /> : <>Begin {role.name} registration <Icon name="arrow" size={18} /></>}</button>
+          <p className="xsmall muted" style={{ textAlign: 'center' }}>You’ll review everything before {paid ? 'paying' : 'activating'}.</p>
         </aside>
       </div>
     </>

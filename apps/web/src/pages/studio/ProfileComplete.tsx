@@ -3,8 +3,10 @@ import { Icon } from '../../components/Icon';
 import { PageLoading, Photo } from '../../components/ui';
 import { useDocumentTitle } from '../../lib/hooks';
 import { useAsset, useProfile } from '../../lib/queries';
+import { useMonetization } from '../../lib/monetization';
 
 export default function ProfileComplete() {
+  const { on: paid } = useMonetization();
   useDocumentTitle('Master Profile completed');
   const { data } = useProfile();
   const head = useAsset(data?.profile.headshotAssetId);
@@ -16,14 +18,14 @@ export default function ProfileComplete() {
       <div className="stack gap-24">
         <span className="status ok" style={{ fontSize: 18 }}>Master Profile completed</span>
         <h1 className="display-l">Your casting identity <span className="italic accent">is ready.</span></h1>
-        <p className="lede">Next, choose the casting roles you want to be seen for. Each role has its own requirements, fee and validity — and every one of them reuses the profile you just built.</p>
+        <p className="lede">Next, choose the casting roles you want to be seen for. Each role has its own requirements{paid ? ', fee' : ''} and validity — and every one of them reuses the profile you just built.</p>
         <div className="row gap-12 wrap">
-          <Link to="/studio/register" className="btn btn-gold">Register for casting roles <Icon name="arrow" size={18} /></Link>
+          <Link to="/studio/register" className="btn btn-primary">Register for casting roles <Icon name="arrow" size={18} /></Link>
           <Link to="/studio/casting-profile" className="btn btn-outline">Preview my casting profile</Link>
         </div>
       </div>
       <div className="stack gap-16" style={{ alignItems: 'center' }}>
-        {url ? <Photo src={url} alt="" style={{ width: 'min(360px, 80vw)', aspectRatio: '4/5', border: '8px solid var(--white)', boxShadow: 'var(--shadow-photo)', animation: 'irisIn 1.5s var(--ease-cut) both' }} /> : null}
+        {url ? <Photo src={url} alt="" style={{ width: 'min(260px, 70vw)', aspectRatio: '1', borderRadius: '50%', border: '6px solid var(--green-soft)' }} /> : <span className="icon-tile lg" style={{ width: 120, height: 120 }}><Icon name="user" size={56} /></span>}
         <div className="display-s">{p.displayName || `${p.firstName} ${p.lastName}`}</div>
         {p.city && <span className="muted">{p.city}{p.province ? `, ${p.province}` : ''}</span>}
       </div>

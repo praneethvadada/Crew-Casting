@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Viewfinder } from '../../components/Editorial';
-import { Icon } from '../../components/Icon';
-import { PageLoading, Photo, Ring, Status } from '../../components/ui';
+import { Icon, IconTile } from '../../components/Icon';
+import { PageLoading, Photo, Status } from '../../components/ui';
 import { get } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { date, daysUntil, moneyExact, relative } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
 import { useAsset, useMyRegistrations, useNotifications, useProfile, useRoles, useThreads } from '../../lib/queries';
 import { RegPass } from './RegPass';
+import { useMonetization } from '../../lib/monetization';
 
 /** Before the Master Profile is complete, the studio is an onboarding journey. */
 function Onboarding({ completion, steps, firstName, emailVerified }: { completion: number; steps: string[]; firstName: string; emailVerified: boolean }) {
+  const { on: paid } = useMonetization();
   const started = completion > 0;
   return (
     <div className="container onboard">
@@ -20,19 +21,18 @@ function Onboarding({ completion, steps, firstName, emailVerified }: { completio
         <h1 className="display-l">{started ? <>Let’s finish your <em>Master Profile.</em></> : <>First, build your <em>Master Profile.</em></>}</h1>
         <p className="lede">Your Master Profile holds everything that belongs to you — your details, photographs, videos, experience and documents. Once it’s complete, you can register for casting roles.</p>
         <ol className="journey">
-          <li className="done"><span className="n"><Icon name="check" size={18} stroke={2.4} /></span><div><strong>Account created</strong><p>{emailVerified ? 'Email verified' : 'Verify your email before payment'}</p></div>{!emailVerified && <Link to="/studio/verify-email" className="link">Verify</Link>}</li>
+          <li className="done"><span className="n"><Icon name="check" size={18} stroke={2.4} /></span><div><strong>Account created</strong><p>{emailVerified ? 'Email verified' : paid ? 'Verify your email before payment' : 'Verify your email before activation'}</p></div>{!emailVerified && <Link to="/studio/verify-email" className="link">Verify</Link>}</li>
           <li className="current"><span className="n">2</span><div><strong>Master Profile</strong><p>{completion}% complete · {steps.join(', ')}</p></div><span className="num" style={{ fontWeight: 700 }}>{completion}%</span></li>
           <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Register for casting roles</strong><p>Choose Principal Actor, Dancer, Fighter and more</p></div></li>
-          <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Role requirements and payment</strong><p>Each role has its own information, media, fee and validity</p></div></li>
+          <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>{paid ? 'Role requirements and payment' : 'Role requirements'}</strong><p>Each role has its own information, media{paid ? ', fee' : ''} and validity</p></div></li>
           <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Active and visible to casting</strong><p>Your profile appears for the roles you registered</p></div></li>
         </ol>
         <div className="row gap-12 wrap">
-          <Link to="/studio/profile" className="btn btn-gold">{started ? 'Continue my Master Profile' : 'Start my Master Profile'} <Icon name="arrow" size={18} /></Link>
+          <Link to="/studio/profile" className="btn btn-primary">{started ? 'Continue my Master Profile' : 'Start my Master Profile'} <Icon name="arrow" size={18} /></Link>
           <Link to="/casting-roles" className="btn btn-ghost">Browse casting roles</Link>
         </div>
       </div>
       <aside className="onboard-aside hide-mobile" aria-label="Master Profile progress">
-        <Viewfinder />
         <span className="eyebrow plain">Your Master Profile</span>
         <div className="big num">{completion}<span>%</span></div>
         <p className="muted">complete — saved automatically as you go, so you can leave and continue at any time.</p>
@@ -54,7 +54,8 @@ export default function Dashboard() {
   const threads = useThreads();
   const p = profile.data?.profile;
   const done = !!p && p.completion >= 100 && !!p.completedAt;
-  const pays = useQuery({ queryKey: ['payments'], enabled: done, queryFn: () => get<{ items: any[] }>('/payments/me/payments') });
+  const { on: monetized } = useMonetization();
+  const pays = useQuery({ queryKey: ['payments'], enabled: done && monetized, queryFn: () => get<{ items: any[] }>('/payments/me/payments') });
   const head = useAsset(p?.headshotAssetId);
   if (profile.isLoading || !p) return <PageLoading />;
   if (!done) return <Onboarding completion={p.completion} steps={profile.data?.form?.steps.filter((s) => s.enabled).map((s) => s.title) ?? []} firstName={p.firstName || user?.firstName || ''} emailVerified={!!user?.emailVerified} />;
@@ -67,6 +68,16 @@ export default function Dashboard() {
   const expiring = (regs.data?.registrations ?? []).filter((r) => r.status === 'expiring_soon' || r.status === 'expired');
   const name = p.displayName || `${p.firstName} ${p.lastName}`.trim();
   const headUrl = head.data?.asset.variants?.medium ?? head.data?.asset.url;
+  const unread = threads.data?.unread ?? 0;
+  const tiles = [
+    { to: '/studio/profile', icon: 'idBadge', title: 'My master profile', text: 'Your details and portfolio' },
+    { to: '/studio/media', icon: 'image', title: 'My media', text: 'Photos, videos and documents' },
+    { to: '/studio/roles', icon: 'layers', title: 'My casting roles', text: active.length ? `${active.length} active registration${active.length === 1 ? '' : 's'}` : 'Register for a role' },
+    { to: '/studio/casting-profile', icon: 'eye', title: 'Casting profile', text: 'See what casting sees' },
+    { to: '/studio/messages', icon: 'mail', title: 'Messages', text: unread ? `${unread} unread` : 'Conversations with casting' },
+    { to: '/studio/settings', icon: 'settings', title: 'Settings and privacy', text: 'Consents and your data' },
+    ...(monetized ? [{ to: '/studio/payments', icon: 'receipt', title: 'Payments and receipts', text: 'Your payment history' }] : []),
+  ];
 
   return (
     <>
@@ -74,20 +85,16 @@ export default function Dashboard() {
         <div className="container inner">
           {headUrl ? <Photo className="headshot" src={headUrl} alt={name} priority /> : <Link to="/studio/profile" className="headshot empty">Add your headshot</Link>}
           <div className="stack">
-            <span className="eyebrow">My profile</span>
+            <span className="badge" style={{ alignSelf: 'flex-start' }}><Icon name="check" size={14} stroke={2.6} /> Master profile completed</span>
             <h1 style={{ marginTop: 10 }}>{name}</h1>
             <div className="facts">
               {p.city && <span><Icon name="pin" size={18} />{p.city}{p.province ? `, ${p.province}` : ''}</span>}
               <span><Icon name="layers" size={18} />{active.length} active role{active.length === 1 ? '' : 's'}</span>
             </div>
-            <div className="row gap-12 wrap" style={{ marginTop: 22 }}>
+            <div className="row gap-12 wrap" style={{ marginTop: 18 }}>
               <Link to="/studio/profile" className="btn btn-outline btn-sm"><Icon name="edit" size={16} /> Edit profile</Link>
               <Link to="/studio/casting-profile" className="btn btn-ghost btn-sm"><Icon name="eye" size={16} /> Preview casting profile</Link>
             </div>
-          </div>
-          <div className="side">
-            <Ring value={p.completion} size={104} stroke={5} label="Master profile completion" />
-            <span className="caption">Master Profile<br /><span className="status ok" style={{ marginTop: 4 }}>Completed</span></span>
           </div>
         </div>
       </section>
@@ -103,15 +110,28 @@ export default function Dashboard() {
           </div>
         ))}
 
+        <section className="dash-tiles">
+          <div className="block-head"><h2>My studio</h2></div>
+          <div className="tile-grid">
+            {tiles.map((t) => (
+              <Link key={t.to} to={t.to} className="tile">
+                <IconTile name={t.icon} size="sm" />
+                <h3>{t.title}</h3>
+                <p>{t.text}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <div className="dash-grid">
-          <div className="stack gap-48">
+          <div className="stack gap-40">
             <section>
               <div className="block-head"><h2>My casting roles</h2><Link to="/studio/roles" className="link">Manage roles</Link></div>
               <div className="passes-list">
                 {mine.map((role) => <RegPass key={role.id} role={role} reg={regByRole.get(role.id)} />)}
                 {others.slice(0, mine.length ? 2 : 3).map((role) => <RegPass key={role.id} role={role} />)}
               </div>
-              <Link to="/studio/register" className="btn btn-gold" style={{ marginTop: 22 }}><Icon name="plus" size={18} /> Register for {mine.length ? 'another' : 'a casting'} role</Link>
+              <Link to="/studio/register" className="btn btn-primary" style={{ marginTop: 22 }}><Icon name="plus" size={18} /> Register for {mine.length ? 'another' : 'a casting'} role</Link>
             </section>
 
             <section>
@@ -153,6 +173,7 @@ export default function Dashboard() {
                 {notes.data?.items.length === 0 && <div className="item muted">You’re all caught up.</div>}
               </div>
             </section>
+            {monetized && (
             <section>
               <div className="block-head"><h2>Payments</h2><Link to="/studio/payments" className="link">History</Link></div>
               <div className="list-card">
@@ -166,6 +187,7 @@ export default function Dashboard() {
                 {pays.data?.items.length === 0 && <div className="item muted">No payments yet.</div>}
               </div>
             </section>
+            )}
           </div>
         </div>
       </div>

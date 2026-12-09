@@ -20,7 +20,7 @@ export function addValidity(start: Date, value: number, unit: ValidityUnit): Dat
 }
 
 export function formatValidity(value: number, unit: ValidityUnit): string {
-  const label = unit === 'day' ? 'Day' : unit === 'month' ? 'Month' : 'Year';
+  const label = unit === 'day' ? 'day' : unit === 'month' ? 'month' : 'year';
   return `${value} ${label}${value === 1 ? '' : 's'}`;
 }
 

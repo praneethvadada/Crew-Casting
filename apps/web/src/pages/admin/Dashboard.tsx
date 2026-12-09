@@ -5,6 +5,7 @@ import { PageLoading } from '../../components/ui';
 import { get, post } from '../../lib/api';
 import { money, relative } from '../../lib/format';
 import { AdminPage, Card, Kpi } from './kit';
+import { useMonetization } from '../../lib/monetization';
 
 const describe = (a: any) => {
   const map: Record<string, string> = {
@@ -19,6 +20,7 @@ const describe = (a: any) => {
 };
 
 export default function Dashboard() {
+  const { on: paid } = useMonetization();
   const auth = useQuery({ queryKey: ['a-auth-stats'], queryFn: () => get<any>('/auth/admin/stats') });
   const acct = useQuery({ queryKey: ['a-acct-stats'], queryFn: () => get<any>('/accounts/admin/stats') });
   const hiring = useQuery({ queryKey: ['a-hiring-stats'], queryFn: () => get<any>('/hiring/admin/stats') });
@@ -55,7 +57,7 @@ export default function Dashboard() {
     { n: media.data?.awaitingApproval ?? 0, label: 'Casting-visible media awaiting approval', to: '/admin/media?approved=false' },
     { n: pending, label: 'Payments pending confirmation', to: '/admin/payments?status=pending' },
     { n: hiring.data.expiring.within7, label: 'Registrations expiring within 7 days', to: '/admin/registrations?status=expiring_soon' },
-  ];
+  ].filter((a) => paid || !a.to.startsWith('/admin/payments'));
 
   return (
     <AdminPage title="Operations dashboard" intro="What needs attention today, and how the platform is performing.">
@@ -63,9 +65,9 @@ export default function Dashboard() {
         <Kpi label="Total users" value={auth.data.users.talent} sub={`${auth.data.users.new7} new this week`} />
         <Kpi label="Master profiles completed" value={acct.data.profiles.completed} sub={`${acct.data.profiles.total ? Math.round((acct.data.profiles.completed / acct.data.profiles.total) * 100) : 0}% of all profiles`} />
         <Kpi label="Active role registrations" value={activeRegs} sub={`${hiring.data.recent.activated7} activated this week`} to="/admin/registrations?status=active" />
-        <Kpi label="Revenue (net)" value={money(cad?.net ?? 0, 'CAD')} sub={`${cad?.n ?? 0} successful payments`} to="/admin/payments" />
+        {paid && <Kpi label="Revenue (net)" value={money(cad?.net ?? 0, 'CAD')} sub={`${cad?.n ?? 0} successful payments`} to="/admin/payments" />}
         <Kpi label="Expiring in 30 days" value={hiring.data.expiring.within30} sub={`${r.expired ?? 0} already expired`} to="/admin/registrations?status=expiring_soon" />
-        <Kpi label="Payments needing attention" value={pending + failed} sub={`${pending} pending · ${failed} failed`} to="/admin/payments?status=failed" />
+        {paid && <Kpi label="Payments needing attention" value={pending + failed} sub={`${pending} pending · ${failed} failed`} to="/admin/payments?status=failed" />}
         <Kpi label="Media processing" value={processing} sub={`${mediaFailed} failed or rejected`} to="/admin/media" />
         <Kpi label="Conversations awaiting reply" value={hiring.data.threads.awaiting} sub={`${hiring.data.threads.total} conversations in total`} to="/admin/messages" />
       </div>
@@ -91,7 +93,7 @@ export default function Dashboard() {
                 <span className="v">{x.active}</span>
               </div>
             ))}
-            <p className="muted xsmall" style={{ marginTop: 10 }}>Active registrations per role. Revenue by role: {(hiring.data.byRole as any[]).filter((x) => revenueByRole.has(x.id)).map((x) => `${x.name} ${money(revenueByRole.get(x.id).net, 'CAD')}`).join(' · ') || 'none yet'}.</p>
+            <p className="muted xsmall" style={{ marginTop: 10 }}>Active registrations per role.{paid && <> Revenue by role: {(hiring.data.byRole as any[]).filter((x) => revenueByRole.has(x.id)).map((x) => `${x.name} ${money(revenueByRole.get(x.id).net, 'CAD')}`).join(' · ') || 'none yet'}.</>}</p>
           </Card>
         </div>
         <Card title="Recent activity" action={<Link to="/admin/audit" className="link">Audit log</Link>} flush>

@@ -1,11 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { get } from './api';
-
 /**
- * Photography is never hard-coded in the web app. Every photograph comes from
- * the admin-managed image library (Admin → Imagery & rights), which keeps the
- * rights record for each image; the server only serves images that are within
- * licence, and never serves temporary placeholders in production.
+ * The current theme shows no website photographs. The admin image library
+ * (Admin → Imagery & rights) is kept for later use, and this helper sizes its
+ * images; people's own uploads (headshots, galleries) never go through here.
  */
 
 const VARIANTS: [number, string][] = [[360, 'thumb'], [720, 'small'], [1400, 'medium'], [Infinity, 'large']];
@@ -19,13 +15,3 @@ export const photo = (url: string | null | undefined, w: number): string => {
   }
   return url;
 };
-
-export type SiteSlot = 'home.hero' | 'home.feature' | 'home.closing';
-export interface SiteImage { url: string; alt: string; credit: string | null }
-
-export const useSiteImages = () =>
-  useQuery({
-    queryKey: ['site-images'],
-    queryFn: () => get<{ images: Partial<Record<SiteSlot, SiteImage | null>> }>('/hiring/site/images'),
-    staleTime: 5 * 60_000,
-  });

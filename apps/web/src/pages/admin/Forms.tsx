@@ -21,7 +21,7 @@ export default function Forms() {
   const state = (f: any) => (f.draft && f.published ? `Draft v${f.draft.version} in progress` : f.draft ? `Draft v${f.draft.version} — not yet published` : f.published ? `Published v${f.published.version}` : 'Empty');
   return (
     <AdminPage title="Form builder" intro="Build the Master Profile form every user completes first, and the registration form for each casting role. Changes are drafted, previewed and published as new versions."
-      actions={<button className="btn btn-gold" onClick={() => setOpen(true)}><Icon name="plus" size={18} /> New role form</button>}>
+      actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={18} /> New role form</button>}>
       {master && (
         <Card title="Master Profile form" action={<Link to={`/admin/forms/${master.id}`} className="btn btn-dark btn-sm"><Icon name="edit" size={16} /> Open builder</Link>}>
           <div className="row gap-24 wrap">
@@ -50,7 +50,7 @@ export default function Forms() {
       </div>
       <Modal open={open} onClose={() => setOpen(false)} eyebrow="New form" title="Create a role registration form" footer={<>
         <button className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-        <button className="btn btn-gold" disabled={name.trim().length < 2} onClick={async () => {
+        <button className="btn btn-primary" disabled={name.trim().length < 2} onClick={async () => {
           try { const r = await post<{ form: { id: string } }>('/hiring/admin/forms', { name, copyFromFormId: copy || undefined }); qc.invalidateQueries({ queryKey: ['a-forms'] }); nav(`/admin/forms/${r.form.id}`); }
           catch (e) { toast((e as Error).message, 'error'); }
         }}>Create and open builder</button>

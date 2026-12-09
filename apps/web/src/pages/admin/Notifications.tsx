@@ -109,7 +109,7 @@ export default function Notifications() {
             <Field label="Link (optional)" hint="A page in the Studio, e.g. /studio/roles"><input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="/studio/…" /></Field>
             <label className="switch"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /><span className="track" /> Also send by email</label>
             <div className="row gap-12 wrap">
-              <button className="btn btn-gold" disabled={!ready || busy} onClick={() => setConfirm(true)}><Icon name="send" size={16} /> Send announcement</button>
+              <button className="btn btn-primary" disabled={!ready || busy} onClick={() => setConfirm(true)}><Icon name="send" size={16} /> Send announcement</button>
               <span className="muted small">{audience === 'all' ? 'Goes to every talent profile.' : `${recipients ?? 0} recipient${recipients === 1 ? '' : 's'}`}</span>
             </div>
           </div>

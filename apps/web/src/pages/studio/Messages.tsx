@@ -46,7 +46,7 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
           {threads.data?.items.map((t) => (
             <Link to={`${base}/${t.id}`} key={t.id} className={t.id === id ? 'on' : ''}>
               <div className="row between gap-8"><span className="cat">{CATEGORY[t.category] ?? t.category}</span><span className="xsmall muted">{relative(t.lastMessageAt)}</span></div>
-              <div className="row gap-8">{t.unread > 0 && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--burgundy)', flex: 'none' }} />}<strong>{t.subject}</strong>{t.status === 'closed' && <span className="status neutral" style={{ fontSize: 14 }}>Closed</span>}</div>
+              <div className="row gap-8">{t.unread > 0 && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--green)', flex: 'none' }} />}<strong>{t.subject}</strong>{t.status === 'closed' && <span className="status neutral" style={{ fontSize: 14 }}>Closed</span>}</div>
               {staff && <span className="xsmall">{t.talentName}</span>}
               <span className="xsmall muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.lastMessage?.senderName}: {t.lastMessage?.body}</span>
             </Link>
@@ -76,7 +76,7 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
               </div>
               <div className="compose">
                 <textarea className="textarea grow" rows={2} placeholder="Write a message…" value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
-                <button className="btn btn-gold btn-icon" style={{ '--h': '54px' } as React.CSSProperties} onClick={send} disabled={sending || !body.trim()} aria-label="Send">{sending ? <Spinner size={14} /> : <Icon name="send" size={16} />}</button>
+                <button className="btn btn-primary btn-icon" style={{ '--h': '54px' } as React.CSSProperties} onClick={send} disabled={sending || !body.trim()} aria-label="Send">{sending ? <Spinner size={14} /> : <Icon name="send" size={16} />}</button>
               </div>
             </>
           )}
@@ -94,7 +94,7 @@ function NewThread({ open, onClose, onCreated }: { open: boolean; onClose: () =>
   return (
     <Modal open={open} onClose={onClose} eyebrow="Canada Casting Studio" title="Contact our team" footer={<>
       <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-      <button className="btn btn-gold" disabled={busy || subject.length < 2 || !body.trim()} onClick={async () => { setBusy(true); try { const r = await post<{ thread: { id: string } }>('/hiring/me/threads', { subject, body }); setSubject(''); setBody(''); onCreated(r.thread.id); } finally { setBusy(false); } }}>Send</button>
+      <button className="btn btn-primary" disabled={busy || subject.length < 2 || !body.trim()} onClick={async () => { setBusy(true); try { const r = await post<{ thread: { id: string } }>('/hiring/me/threads', { subject, body }); setSubject(''); setBody(''); onCreated(r.thread.id); } finally { setBusy(false); } }}>Send</button>
     </>}>
       <div className="stack gap-16">
         <label className="field"><span className="field-label">Subject</span><input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} /></label>

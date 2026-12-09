@@ -4,37 +4,29 @@ import { isStaff, useAuth } from '../lib/auth';
 import { Lockup, Logo } from './Brand';
 import { Icon } from './Icon';
 
-export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
+export function SiteHeader() {
   const { user } = useAuth();
-  const [solid, setSolid] = useState(!overlay);
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
-  useEffect(() => {
-    if (!overlay) return;
-    const on = () => setSolid(window.scrollY > 40);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, [overlay]);
   const home = user ? (isStaff(user) ? '/admin' : '/studio') : null;
   return (
     <>
-      <header className={`site-header ${solid ? 'solid' : ''}`}>
+      <header className="site-header">
         <div className="container inner">
-          <Lockup height={48} />
+          <Lockup height={46} />
           <nav className="site-nav" aria-label="Main">
-            <NavLink to="/casting-roles" className="nav">Casting Roles</NavLink>
-            <a href="/#process" className="nav">How It Works</a>
+            <NavLink to="/casting-roles" className="nav">Casting roles</NavLink>
+            <a href="/#process" className="nav">How it works</a>
             {home ? (
-              <Link to={home} className="btn btn-dark btn-sm hide-nav">{isStaff(user) ? 'Operations' : 'My Studio'}</Link>
+              <Link to={home} className="btn btn-primary btn-sm hide-nav">{isStaff(user) ? 'Operations' : 'My studio'}</Link>
             ) : (
               <>
-                <NavLink to="/login" className="nav">Sign In</NavLink>
-                <Link to="/signup" className="btn btn-gold btn-sm hide-nav">Create Profile</Link>
+                <NavLink to="/login" className="nav">Sign in</NavLink>
+                <Link to="/signup" className="btn btn-primary btn-sm hide-nav">Create profile</Link>
               </>
             )}
-            <button className="btn btn-ghost btn-icon menu-toggle" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
+            <button className="btn btn-ghost btn-icon menu-toggle" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" size={24} /></button>
           </nav>
         </div>
       </header>
@@ -42,14 +34,14 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
         <div className="mobile-menu" role="dialog" aria-modal="true">
           <div className="row between">
             <Lockup height={38} />
-            <button className="btn btn-ghost btn-icon" onClick={() => setOpen(false)} aria-label="Close menu"><Icon name="close" /></button>
+            <button className="btn btn-ghost btn-icon" onClick={() => setOpen(false)} aria-label="Close menu"><Icon name="close" size={24} /></button>
           </div>
           <nav>
-            <Link to="/casting-roles">Casting roles</Link>
-            <a href="/#process" onClick={() => setOpen(false)}>How it works</a>
-            {home ? <Link to={home}>{isStaff(user) ? 'Operations' : 'My studio'}</Link> : <Link to="/login">Sign in</Link>}
+            <Link to="/casting-roles">Casting roles <Icon name="chevron" size={20} /></Link>
+            <a href="/#process" onClick={() => setOpen(false)}>How it works <Icon name="chevron" size={20} /></a>
+            {home ? <Link to={home}>{isStaff(user) ? 'Operations' : 'My studio'} <Icon name="chevron" size={20} /></Link> : <Link to="/login">Sign in <Icon name="chevron" size={20} /></Link>}
           </nav>
-          {!user && <Link to="/signup" className="btn btn-gold btn-block" style={{ marginTop: 'auto' }}>Create your casting profile</Link>}
+          {!user && <Link to="/signup" className="btn btn-primary btn-block" style={{ marginTop: 'auto' }}>Create your casting profile</Link>}
         </div>
       )}
     </>
@@ -62,14 +54,14 @@ export function SiteFooter() {
       <div className="container">
         <div className="top">
           <div className="brand-col">
-            <Link to="/" aria-label="Canada Casting Studio Inc. — home"><Logo height={96} /></Link>
+            <Link to="/" aria-label="Canada Casting Studio Inc. — home"><Logo height={88} /></Link>
             <p className="statement">Casting for Canadian film, television and commercial production.</p>
           </div>
           <nav className="footer-col" aria-label="Talent">
             <h4>Talent</h4>
             <ul>
               <li><Link to="/signup">Create a profile</Link></li>
-              <li><Link to="/casting-roles">Casting categories</Link></li>
+              <li><Link to="/casting-roles">Casting roles</Link></li>
               <li><Link to="/login">Sign in</Link></li>
             </ul>
           </nav>
@@ -83,8 +75,8 @@ export function SiteFooter() {
           <nav className="footer-col" aria-label="Company">
             <h4>Company</h4>
             <ul>
-              <li><Link to="/legal/terms">Terms of Service</Link></li>
-              <li><Link to="/legal/privacy">Privacy Policy</Link></li>
+              <li><Link to="/legal/terms">Terms of service</Link></li>
+              <li><Link to="/legal/privacy">Privacy policy</Link></li>
               <li><a href="mailto:support@canadacastingstudio.com">Support</a></li>
             </ul>
           </nav>
@@ -100,12 +92,11 @@ export function SiteFooter() {
 
 export function PublicLayout() {
   const loc = useLocation();
-  const overlay = loc.pathname === '/';
   useEffect(() => { if (!loc.hash) window.scrollTo(0, 0); }, [loc.pathname, loc.hash]);
   return (
-    <div className="grain">
-      <SiteHeader overlay={overlay} />
-      <main style={{ paddingTop: overlay ? 0 : 'var(--header-h)' }}><Outlet /></main>
+    <div>
+      <SiteHeader />
+      <main><Outlet /></main>
       <SiteFooter />
     </div>
   );

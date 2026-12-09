@@ -34,6 +34,7 @@ export const needsVerifiedEmail = (method: string, path: string) =>
   method === 'POST' && /^\/api\/v1\/hiring\/me\/registrations\/[0-9a-f-]{36}\/(checkout|activate-free)$/.test(path);
 
 export function rateLimitFor(method: string, path: string): { max: number; key: string } | null {
+  if (method === 'POST' && /\/site\/unlock$/.test(path)) return { max: 5, key: 'site' };
   if (method === 'POST' && /\/auth\/login$/.test(path)) return { max: 10, key: 'login' };
   if (method === 'POST' && /\/auth\/signup$/.test(path)) return { max: 5, key: 'signup' };
   if (method === 'POST' && /\/auth\/(password\/forgot|verify-email\/request)$/.test(path)) return { max: 5, key: 'otp' };

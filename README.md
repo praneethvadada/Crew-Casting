@@ -19,9 +19,9 @@ apps/web                  :5173  React 19 + Vite — public site, talent studio,
 npm install
 npm run keys          # writes .env with fresh dev secrets
 npm run infra:up      # Postgres (5 DBs), Redis, SeaweedFS (S3), Mailpit
-npm run seed          # super admin, legal docs, master form, 8 roles + forms, image placeholders
+npm run seed          # super admin, legal docs, master form, 8 roles + forms
 npm run dev           # all services + web with hot reload
-node infra/scripts/smoke.mjs   # end-to-end test (77 checks)
+node infra/scripts/smoke.mjs   # end-to-end test (92 checks)
 ```
 
 Mail: http://localhost:8025 · Admin login: `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `.env`.
@@ -41,5 +41,5 @@ See [`docs/STATUS.md`](docs/STATUS.md) for the current, detailed status and pend
 The official logo lives at `infra/brand/ccs-logo-source.png`. `node infra/scripts/brand-assets.cjs apps/web/public/brand`
 regenerates every logo, mark, wordmark and icon file from it (trim/crop/resize only).
 
-Photography is temporary Unsplash placeholder imagery, managed in Admin → Imagery & rights (never shown in production). Replace it with approved photography and record each image's rights there.
+The website shows no photographs (the "Fresh green" theme is built from type, cards and icons). The admin image library (Admin → Imagery & rights) is kept for later use.
 Legal documents are drafts for review by Canadian privacy counsel.

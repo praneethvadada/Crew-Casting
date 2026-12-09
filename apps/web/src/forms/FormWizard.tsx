@@ -276,8 +276,8 @@ export function FormWizard(p: FormWizardProps) {
             )}
           </div>
           {isReview
-            ? <button type="button" className="btn btn-gold" onClick={submit} disabled={submitting || p.preview}>{submitting ? <Spinner size={18} /> : <>{p.submitLabel} <Icon name="arrow" size={18} /></>}</button>
-            : <button type="button" className="btn btn-gold" onClick={next} disabled={save.state === 'saving'}>{index === steps.length - 1 ? 'Continue to review' : 'Continue'} <Icon name="arrow" size={18} /></button>}
+            ? <button type="button" className="btn btn-primary" onClick={submit} disabled={submitting || p.preview}>{submitting ? <Spinner size={18} /> : <>{p.submitLabel} <Icon name="arrow" size={18} /></>}</button>
+            : <button type="button" className="btn btn-primary" onClick={next} disabled={save.state === 'saving'}>{index === steps.length - 1 ? 'Continue to review' : 'Continue'} <Icon name="arrow" size={18} /></button>}
         </div>
       </div>
     </div>

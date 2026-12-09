@@ -7,6 +7,7 @@ import { ErrorNote, Spinner } from '../../components/ui';
 import { ApiError, get, post } from '../../lib/api';
 import { isStaff, useAuth } from '../../lib/auth';
 import { useDocumentTitle } from '../../lib/hooks';
+import { useMonetization } from '../../lib/monetization';
 
 /**
  * Sign-in / sign-up layout: a typographic brand panel (no photography) beside
@@ -29,7 +30,7 @@ export function AuthFrame({ eyebrow, statement, notes, children }: { eyebrow: st
       </aside>
       <div className="panel-side">
         <div className="inner">
-          <Link to="/" aria-label="Canada Casting Studio home" className="auth-mobile-logo"><Lockup height={44} /></Link>
+          <div className="auth-mobile-logo"><Lockup height={44} /></div>
           {children}
         </div>
       </div>
@@ -80,7 +81,7 @@ export function Login({ admin = false }: { admin?: boolean }) {
         <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <div className="row between"><span /><Link to="/forgot-password" className="link">Forgot your password?</Link></div>
-        <button className="btn btn-gold btn-block" disabled={busy || !email || !password}>{busy ? <Spinner size={16} /> : 'Sign in'}</button>
+        <button className="btn btn-primary btn-block" disabled={busy || !email || !password}>{busy ? <Spinner size={16} /> : 'Sign in'}</button>
       </form>
       {!admin && <p className="muted">New to Canada Casting Studio? <Link to={`/signup${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`} className="link">Create your casting profile</Link></p>}
     </AuthFrame>
@@ -88,6 +89,7 @@ export function Login({ admin = false }: { admin?: boolean }) {
 }
 
 export function Signup() {
+  const { on: paid } = useMonetization();
   useDocumentTitle('Create your casting profile');
   const { signup } = useAuth();
   const nav = useNavigate();
@@ -121,7 +123,7 @@ export function Signup() {
       notes={[
         ['Complete your Master Profile', 'Saved as you go — finish it across as many visits as you need.'],
         ['Register as a casting role', 'Add only what that role asks for: its requirements and media.'],
-        ['Review and pay', 'Each role has its own fee and validity, shown before you pay.'],
+        paid ? ['Review and pay', 'Each role has its own fee and validity, shown before you pay.'] : ['Review and activate', 'Each role has its own validity, shown before you activate.'],
       ]}
     >
       <div className="stack gap-8">
@@ -145,7 +147,7 @@ export function Signup() {
             </label>
           ))}
         </div>
-        <button className="btn btn-gold btn-block" disabled={busy || !allAccepted || !form.email || !form.password || !form.firstName || !form.lastName}>
+        <button className="btn btn-primary btn-block" disabled={busy || !allAccepted || !form.email || !form.password || !form.firstName || !form.lastName}>
           {busy ? <Spinner size={16} /> : <>Create profile <Icon name="arrow" size={16} /></>}
         </button>
       </form>
@@ -171,7 +173,7 @@ export function ForgotPassword() {
         <form className="stack gap-16" onSubmit={submit}>
           <ErrorNote error={error} />
           <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          <button className="btn btn-gold btn-block" disabled={busy || !email}>{busy ? <Spinner size={16} /> : 'Send reset link'}</button>
+          <button className="btn btn-primary btn-block" disabled={busy || !email}>{busy ? <Spinner size={16} /> : 'Send reset link'}</button>
         </form>
       )}
       <Link to="/login" className="link" style={{ alignSelf: 'flex-start' }}>Return to sign in</Link>
@@ -196,7 +198,7 @@ export function ResetPassword() {
       <form className="stack gap-16" onSubmit={submit}>
         <ErrorNote error={error} />
         <TextField label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 10 characters, with a letter and a number." />
-        <button className="btn btn-gold btn-block" disabled={busy || password.length < 10}>{busy ? <Spinner size={16} /> : 'Update password'}</button>
+        <button className="btn btn-primary btn-block" disabled={busy || password.length < 10}>{busy ? <Spinner size={16} /> : 'Update password'}</button>
       </form>
     </AuthFrame>
   );
