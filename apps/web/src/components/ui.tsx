@@ -89,8 +89,8 @@ export function Ring({ value, size = 88, stroke = 3, label }: { value: number; s
   return (
     <div className="ring" style={{ width: size, height: size }} aria-label={label ?? `${value}% complete`}>
       <svg width={size} height={size}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--green-soft)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--green)" strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} strokeLinecap="round" style={{ transition: 'stroke-dashoffset 1s var(--ease)' }} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sky-soft)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sky-deep)" strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} strokeLinecap="round" style={{ transition: 'stroke-dashoffset 1s var(--ease)' }} />
       </svg>
       <span className="val num" style={{ fontSize: Math.max(18, size * 0.26) }}>{value}<span style={{ fontSize: '0.55em' }}>%</span></span>
     </div>

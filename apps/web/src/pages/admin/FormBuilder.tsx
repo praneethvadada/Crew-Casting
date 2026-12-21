@@ -298,7 +298,7 @@ export default function FormBuilder() {
 
       {/* Preview */}
       <Modal open={!!preview} onClose={() => setPreview(null)} title={`Preview — ${d.form.name}`} eyebrow={editable ? `Draft v${draft?.version} as users will see it` : `Published v${published?.version}`} wide>
-        {preview && <div style={{ background: 'var(--green-wash)', padding: 24, borderRadius: 16 }}><FormWizard form={preview} initialData={{}} context={{ role: d.roles[0]?.slug }} upload={{ context: 'general' }} railTitle={d.form.name} railEyebrow="Preview" onSubmit={async () => undefined} submitLabel="Submit (disabled in preview)" preview /></div>}
+        {preview && <div style={{ background: 'var(--sky-wash)', padding: 24, borderRadius: 16 }}><FormWizard form={preview} initialData={{}} context={{ role: d.roles[0]?.slug }} upload={{ context: 'general' }} railTitle={d.form.name} railEyebrow="Preview" onSubmit={async () => undefined} submitLabel="Submit (disabled in preview)" preview /></div>}
       </Modal>
 
       {/* Publish */}

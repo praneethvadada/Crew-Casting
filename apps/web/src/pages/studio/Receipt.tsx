@@ -20,7 +20,7 @@ export default function Receipt() {
       </div>
       <article className="receipt panel">
         <div className="row between wrap gap-16" style={{ alignItems: 'flex-start' }}>
-          <img src="/brand/ccs-logo-light.png" alt="Canada Casting Studio Inc." style={{ height: 96 }} />
+          <img src="/brand/ccs-logo-light.png?v=2" alt="Canada Casting Studio Inc." style={{ height: 96 }} />
           <div className="stack gap-4" style={{ textAlign: 'right' }}><span className="eyebrow">Official receipt</span><span className="display-s mono" style={{ fontSize: 18 }}>{r.number}</span><span className="small muted">{dateTime(r.issuedAt)}</span></div>
         </div>
         <hr style={{ margin: '32px 0' }} />

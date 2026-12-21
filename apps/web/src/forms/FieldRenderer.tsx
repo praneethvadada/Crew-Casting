@@ -49,7 +49,7 @@ function SignaturePad({ value, onChange }: { value: any; onChange: (v: unknown) 
     const r = c.getBoundingClientRect();
     c.width = r.width * 2; c.height = r.height * 2;
     const ctx = c.getContext('2d')!;
-    ctx.scale(2, 2); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1c1f1b';
+    ctx.scale(2, 2); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1b1f27';
     if (value?.mode === 'drawn' && value.value) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, r.width, r.height); img.src = value.value; }
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const pos = (e: React.PointerEvent) => { const r = canvas.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };

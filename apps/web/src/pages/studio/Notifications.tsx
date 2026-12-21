@@ -24,7 +24,7 @@ export default function Notifications() {
         <div className="list-card">
           {data.items.map((n) => (
             <Link to={n.link ?? '#'} key={n.id} onClick={() => !n.readAt && read(n.id)}>
-              <span style={{ color: n.readAt ? 'var(--ink-3)' : 'var(--green)' }}><Icon name={ICON[n.type] ?? 'bell'} /></span>
+              <span style={{ color: n.readAt ? 'var(--ink-3)' : 'var(--sky)' }}><Icon name={ICON[n.type] ?? 'bell'} /></span>
               <div className="stack gap-4 grow"><strong style={{ fontWeight: n.readAt ? 500 : 700 }}>{n.title}</strong><span className="small muted">{n.body}</span><span className="xsmall muted">{dateTime(n.createdAt)}</span></div>
               {!n.readAt && <span className="unread" />}
             </Link>

@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-21
 
 **Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally, including a shared-server mode for the owner's existing Hostinger VPS. Waiting on the server preparation, cloud accounts and GitHub secrets to go live.
 
@@ -11,7 +11,8 @@
 | End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass on the dev stack (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal). ✅ 81 / 81 on the preview stack (2026-09-29, fallback path without real video). |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
-| "Fresh green" theme (2026-12-09) | ✅ typecheck clean, end-to-end test 92/92 on fresh databases, pages checked in headless Chrome at desktop and phone width. Not deployed yet. |
+| "Sky blue" theme, red logo, member Home and Portfolio (2026-12-21) | ✅ typecheck clean; member number, member roles and the Portfolio page checked on the local stack (desktop and phone width); 3 new smoke checks pass. The full smoke test stops at "master profile complete" on the owner's local database (extra required Master Profile fields), so the 92-check run was not repeated. Not deployed yet. |
+| "Fresh green" theme (2026-12-09, replaced by Sky blue) | ✅ typecheck clean, end-to-end test 92/92 on fresh databases, pages checked in headless Chrome at desktop and phone width. Not deployed yet. |
 | Monetization switch + site passcode (2026-12-03) | ✅ typecheck clean, smoke 92/92 on fresh databases. Not deployed yet. |
 | Preview on the domain (2026-12-02) | ✅ `https://canadacastingstudio.com` and `www` return 200 over HTTPS (Let's Encrypt); login API answers with JSON. Still the test-data preview, not production. |
 | Form builder "draft not live" notice (2026-09-29) | ✅ checked in the browser |
@@ -50,7 +51,7 @@ Across the backend there is a hash-chained audit log per service, events over Bu
 - **Admin panel:** dashboard, users, casting roles, form builder, **imagery & rights**, registrations and verification, payments and refunds, talent search, messages, media review, privacy & legal, audit log, settings.
 - **Roles and images:** each casting role has an admin-chosen icon. The website shows no photographs; the admin image library (rights records, expiry, licence documents) is kept for later use.
 
-The design system is **"Fresh green"** (2026-12-09, chosen by the client): white pages with soft green washes, one green for actions and active states, rounded cards with hairline borders, outline icons in soft green circles and Inter type. There is no dark theme and no website photography. The official logo artwork is used unmodified. Rules: [10-frontend.md](10-frontend.md).
+The design system is **"Sky blue"** (2026-12-21, from the client's app screens; it replaced "Fresh green"): white cards on a light grey page, one sky blue for actions and active states (dark navy text on it), rounded cards, outline icons and Inter type. The red "C" logo is used in its original colours. Home is the member profile page (picture, official and credit name, location, member number, roles) and Portfolio holds image, video and reel uploads. There is no dark theme and no website photography. The official logo artwork is used unmodified. Rules: [10-frontend.md](10-frontend.md).
 
 ## Pending work
 
@@ -76,7 +77,7 @@ The design system is **"Fresh green"** (2026-12-09, chosen by the client): white
 - [x] **Preview on the server (test data only):** `infra/preview/preview.sh`. It gives `http://<server-ip>:18090` over plain HTTP, with mock payments and local test storage and mailbox (D-29). Verified locally: 81/81 smoke checks. Change its admin with `preview.sh admin <email>` (the old admin is deactivated). **Remove it once production is live.**
 - [x] **Preview on the real domain over HTTPS (2026-12-02):** `canadacastingstudio.com` and `www` (GoDaddy DNS → VPS), host Nginx site `zz-ccs.conf` → `127.0.0.1:18090`, Let's Encrypt certificate (auto-renewing, expires 2027-03-02). The preview is still test data with mock payments and test email, so **keep real customers off it**. The admin is now `aneilcontractor@gmail.com`. See [11-deployment.md](11-deployment.md#preview-on-the-real-domain-https). The production plan (Cloudflare origin certificate, port 18080) is unchanged and still to do.
 - [x] **Monetization switch (off by default) and site passcode (2026-12-03).**
-- [ ] **Deploy to the preview** (monetization switch, site passcode and the "Fresh green" theme): commit, push, `git pull` on the server, set `SITE_PASSCODE` in `.env.preview`, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
+- [ ] **Deploy to the preview** (monetization switch, site passcode, the "Sky blue" theme, the new logo and the member Home page): commit, push, `git pull` on the server, set `SITE_PASSCODE` in `.env.preview`, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
 - [ ] **Eye check** of admin role editor, user detail, registration detail and settings with monetization off and on; legal documents still describe fees (with counsel).
 - [ ] **Move from the preview to production:** switch the domain from `zz-ccs.conf` → `:18090` to the production site file (`host-site.conf.template` → `:18080`, with the Cloudflare origin certificate or an equivalent), after the AWS, Stripe and email items below are done. Then run `preview.sh destroy`.
 - [ ] **Privacy Policy storage location:** the database is on the Hostinger VPS, outside Canada (D-28). Update the storage-location and cross-border wording in the legal documents before launch, with counsel.
@@ -99,6 +100,8 @@ The design system is **"Fresh green"** (2026-12-09, chosen by the client): white
 - [x] **Git:** repository initialised and first commit made; `.env` is not tracked.
 
 ### P1 — needed soon after, or in parallel
+
+- [ ] **Member pages: decisions and the rest of the sketch (2026-12-21).** Built: new logo, top bar with tabs, M menu, Home profile page, Portfolio uploads. Placeholders only: Events, Post, Note, Group, My Credits, My Jobs, Auditions, My Network and the auditions/jobs search. **Writings (quotes, poems, articles) are not built and not planned**; the client asked for them, so the owner must decide first. The jobs search and any member network need decisions on D-23 (talent do not apply) and on privacy (only casting teams see a member today). Also still to do: let a member change the profile picture straight from Home (today the button opens the Master Profile), and decide what "Credit name" should be if it must differ from the stage name.
 
 - [ ] **Legal review:** the Terms, Privacy Policy and Casting Visibility Consent were rewritten for a Canadian company (v2026.2: PIPEDA, Québec Law 25, CASL, provincial consumer protection, CAD/GST-HST, Stripe, Canadian data storage). Counsel must still review them and fill in the bracketed items: province of incorporation, registered address, Privacy Officer, refund policy, email provider, a French version for Québec, and whether provincial talent-agency rules restrict fees.
 - [x] **Photography:** no longer needed. The "Fresh green" theme shows no website photographs, and the stock placeholders were archived (migration 005).
@@ -140,6 +143,7 @@ The design system is **"Fresh green"** (2026-12-09, chosen by the client): white
 
 | Decision | Options / notes |
 |---|---|
+| Writings, network and jobs search | Writings (quotes, poems, articles) were requested but never specified. The auditions/jobs search conflicts with D-23. A member network changes the privacy promise. All are placeholders until decided (D-34). |
 | Header logo lockup | Currently the mark and wordmark side by side, cut from the official logo. Confirm, or supply an official horizontal version. |
 | Refund policy | Full or partial; the time window. Admin can already issue both. |
 | Hosting location | **Decided 2026-09-28:** the owner's existing Hostinger VPS, in shared mode (D-27, D-28). Hostinger has no Canadian data centre, so the database is outside Canada; media and backups stay in AWS Montréal. Still to confirm: the Privacy Policy wording naming the VPS country (with counsel). A later move to a Canadian VPS needs no code changes. |

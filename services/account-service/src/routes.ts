@@ -29,6 +29,9 @@ function profileDto(p: any) {
     completion: p.completion,
     completedAt: p.completed_at,
     emailVerified: p.email_verified,
+    memberNo: p.member_no,
+    memberRoles: p.member_roles ?? [],
+    createdAt: p.created_at,
     updatedAt: p.updated_at,
   };
 }
@@ -53,6 +56,24 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
     const [p, form] = await Promise.all([getProfile(auth.userId), masterForm(deps)]);
     if (!p) throw notFound('Profile');
     return { profile: profileDto(p), form };
+  });
+
+  // How members describe themselves on their own profile page: Actor, Crew, or a
+  // role of their own with a detailed description. This is separate from casting
+  // role registrations (Principal Actor, Dancer…), which have their own flow.
+  app.put('/me/member-roles', async (req) => {
+    const auth = requireAuth(req);
+    const body = parse(z.object({
+      roles: z.array(z.object({
+        label: z.string().trim().min(1).max(60),
+        description: z.string().trim().max(1500).optional().default(''),
+      })).max(6),
+    }), req.body);
+    const seen = new Set<string>();
+    const roles = body.roles.filter((r) => { const k = r.label.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+    const updated = (await db.query('UPDATE profiles SET member_roles = $2::jsonb, updated_at = now() WHERE user_id = $1 RETURNING *', [auth.userId, JSON.stringify(roles)])).rows[0];
+    if (!updated) throw notFound('Profile');
+    return { profile: profileDto(updated) };
   });
 
   app.put('/me/profile', async (req) => {

@@ -13,6 +13,7 @@ export interface UploadOptions {
   registrationId?: string;
   fieldKey?: string;
   classification?: 'public' | 'private' | 'restricted';
+  label?: string;
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 }
@@ -28,7 +29,7 @@ export async function uploadFile(file: File, o: UploadOptions): Promise<Asset> {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   const mimeType = file.type || MIME_FALLBACK[ext] || 'application/octet-stream';
   const { asset, upload } = await post<{ asset: Asset; upload: { url: string; method: string; headers: Record<string, string> } }>('/media/uploads', {
-    filename: file.name, mimeType, sizeBytes: file.size, context: o.context, registrationId: o.registrationId, fieldKey: o.fieldKey, classification: o.classification,
+    filename: file.name, mimeType, sizeBytes: file.size, context: o.context, registrationId: o.registrationId, fieldKey: o.fieldKey, classification: o.classification, label: o.label,
   });
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

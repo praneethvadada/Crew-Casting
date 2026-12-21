@@ -52,6 +52,7 @@ Individual form fields may be stricter (see [06-form-engine.md](06-form-engine.m
 - **Changing classification:** owners can make a file more private, but never less private. Restricted always stays restricted.
 - **Admin-only contexts:** `role`, `requirement` and `site` images can only be uploaded by admins. They are auto-approved and served publicly through `GET /media/public/assets/:id?variant=`, which redirects (302) to a presigned URL.
 - **Image library:** `site` is the context for **Imagery & rights** uploads. The rights record for each file (owner, licence, creator, restrictions, expiry, licence document) lives in hiring-service `brand_images`; whether it may be shown is decided there (see [09](09-security-and-privacy.md) and DECISIONS D-17). Licence documents are uploaded as private `general` documents.
+- **Portfolio uploads (2026-12-21):** the studio's Portfolio page uploads straight with context `general` (no Master Profile field needed) through the same presigned flow. **Reels** are videos uploaded with the label prefix `Reel · ` (the page filters on it); there is no separate reel pipeline. Files stay private by default; the member chooses what casting sees.
 
 ## Processing (`services/media-service/src/processor.ts`)
 

@@ -14,7 +14,7 @@ export function SiteHeader() {
     <>
       <header className="site-header">
         <div className="container inner">
-          <Lockup height={46} />
+          <Lockup height={60} />
           <nav className="site-nav" aria-label="Main">
             <NavLink to="/casting-roles" className="nav">Casting roles</NavLink>
             <a href="/#process" className="nav">How it works</a>

@@ -68,8 +68,9 @@ Only active when `SITE_PASSCODE` is set. While a browser is locked, every other 
 |---|---|---|---|
 | GET | `/legal` | Public | Current published legal documents (type, version, title) |
 | GET | `/legal/:type` | Public | Full text of the current version |
-| GET | `/me/profile` | User | `{ profile, form }`: the Master Profile plus the published master form snapshot |
+| GET | `/me/profile` | User | `{ profile, form }`: the Master Profile plus the published master form snapshot. The profile also carries `memberNo` (sequential, given in the order people join), `memberRoles` and `createdAt`. |
 | PUT | `/me/profile` | User | `{ data, stepKey? }`. Partial save that returns `{ profile, errors }` and recomputes completion. |
+| PUT | `/me/member-roles` | User | `{ roles: [{ label, description }] }` (up to 6, label ≤ 60, description ≤ 1500). How the member describes themselves on their own Home page (Actor, Crew or a role of their own). Duplicates (case-insensitive) are dropped; a blank label is a validation error. Returns `{ profile }`. Separate from casting role registrations. |
 | POST | `/me/profile/submit` | User | Full validation. Sets completion to 100 and `completed_at`, and emits `ProfileCompleted`. |
 | GET / POST | `/me/consents` | User | List, or record consent to a document version |
 | POST | `/me/consents/:id/withdraw` | User | Withdraw consent |

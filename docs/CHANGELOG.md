@@ -4,6 +4,26 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-12-21: "Sky blue" theme, the new red logo, and the member profile page
+
+**Why:** the client sent a new red "C" logo, a hand-drawn sketch of the member pages and blue app screens (white, light grey and sky blue). After a demo page the owner approved the blue look and asked for it to be built. Writings (quotes, poems, articles) were in the sketch's member menu but have never been part of the product, so they are **not built**: the menu lists "Writings: To be decided".
+
+**Changed:**
+- **Logo:** `infra/brand/ccs-logo-source.png` is now the new red "C" artwork, cut out of the supplied JPG (white background removed; the drop shadow is **kept**, as soft see-through shading, so it looks right on any light background; nothing redrawn) and regenerated into `apps/web/public/brand` by `brand-assets.cjs`. The app icon is now the mark on white. Logo files are requested with `?v=2` so browsers drop the old cached logo (bump it whenever the artwork changes), and the header logo is larger (60–62px).
+- **Theme:** `tokens.css` rewritten for the client's colour split; the `--green-*` tokens are now `--sky-*`, text on sky blue is dark navy (`--on-sky`), blue used as text is `#0b6a9e` for contrast, the page is light grey with white cards. Emails use the same palette. Rules are in `docs/10-frontend.md` and `CLAUDE.md`.
+- **Studio shell:** new header (logo lockup, "Search your portfolio", bell, round **M** member menu) with a tab row: Home, Portfolio, Upload images, Upload videos, Upload reels. The M menu holds My Master Profile, casting roles, Messages, casting profile preview, settings and sign out, and shows Events, Post, Note, Group ("Soon") and Writings ("To be decided") as disabled rows. Phones keep a bottom bar (Home, Portfolio, Roles, Messages).
+- **Home:** a sky blue banner, the profile card (picture, Name (official), Credit name (official) from the stage name, City / state / country, "Joined: Member no. N" and an editable **Roles** row: Actor, Crew, or "Create your own" with a detailed description), the "My Professional Profile" tile grid, a "Coming soon" row (My Credits, My Jobs, Auditions, My Network) and a "Find auditions and jobs" search that is only a preview (it shows a "coming soon" message).
+- **Portfolio:** the media library is now the Portfolio page with Images, Videos and Reels upload cards (reels are videos labelled `Reel · …`), filters and a search.
+- **Account service:** migration `002_member_number.sql` adds `profiles.member_no` (sequential, existing members numbered by join date) and `profiles.member_roles`; new `PUT /accounts/me/member-roles`; the profile DTO returns `memberNo`, `memberRoles`, `createdAt`.
+- **Upload client:** `uploadFile` accepts a `label`.
+- **Smoke test:** 3 new checks (member number assigned, member roles saved with duplicates dropped, blank role rejected).
+
+**Not done / open:** the auditions and jobs search, My Credits, My Jobs, My Network, Events, Post, Note and Group are placeholders only. The jobs search conflicts with the owner's earlier decision that talent do not apply to casting calls (D-23) and needs a decision. Member profiles are visible only to their owner (a network would need a privacy decision first).
+
+**Verified:** typecheck clean in every workspace. On the local stack: the account service applied migration 002 (existing members numbered 1 to 18), Home shows the member number, saving roles (Actor plus a custom "Voice artist") persisted in the database, the Portfolio page renders with the three upload cards, the public home and the studio checked at desktop and phone width. The end-to-end test passes the three new checks but still stops at "master profile complete" on the owner's local database because its Master Profile form has extra required fields (a known local-data issue, not a code failure). **Not deployed.**
+
+---
+
 ## 2026-12-09: "Fresh green" theme for the whole web app
 
 **Why:** the owner's client chose a clean, app-style look (white and green, rounded cards, outline icons) over the earlier "Pearl Cinema" theme, and asked for the theme, colours, icons and images to change across the whole project, with unwanted images removed.

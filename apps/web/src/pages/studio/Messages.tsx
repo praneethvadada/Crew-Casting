@@ -46,7 +46,7 @@ export function Inbox({ base, apiBase, staff }: { base: string; apiBase: string;
           {threads.data?.items.map((t) => (
             <Link to={`${base}/${t.id}`} key={t.id} className={t.id === id ? 'on' : ''}>
               <div className="row between gap-8"><span className="cat">{CATEGORY[t.category] ?? t.category}</span><span className="xsmall muted">{relative(t.lastMessageAt)}</span></div>
-              <div className="row gap-8">{t.unread > 0 && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--green)', flex: 'none' }} />}<strong>{t.subject}</strong>{t.status === 'closed' && <span className="status neutral" style={{ fontSize: 14 }}>Closed</span>}</div>
+              <div className="row gap-8">{t.unread > 0 && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--sky)', flex: 'none' }} />}<strong>{t.subject}</strong>{t.status === 'closed' && <span className="status neutral" style={{ fontSize: 14 }}>Closed</span>}</div>
               {staff && <span className="xsmall">{t.talentName}</span>}
               <span className="xsmall muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.lastMessage?.senderName}: {t.lastMessage?.body}</span>
             </Link>

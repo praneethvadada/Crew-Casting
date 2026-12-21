@@ -45,7 +45,7 @@ export function CastingPortfolio({ data, banner }: { data: CastingProfileData; b
       {banner}
       <section className="portfolio-hero">
         <div className="lead">
-          {head ? <Photo src={head.variants?.large ?? head.url} alt={profile.name} priority /> : <div className="tile-fallback"><img src="/brand/ccs-mark-light.png" alt="" /></div>}
+          {head ? <Photo src={head.variants?.large ?? head.url} alt={profile.name} priority /> : <div className="tile-fallback"><img src="/brand/ccs-mark-light.png?v=2" alt="" /></div>}
         </div>
         <div className="info">
           <span className="eyebrow">Canada Casting Studio talent</span>

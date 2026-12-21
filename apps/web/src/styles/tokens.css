@@ -1,37 +1,44 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   Canada Casting Studio — design tokens (v4, "Fresh green")
-   White surfaces, soft green washes, one confident green for actions, rounded
-   cards with hairline borders and outline icons. Bright throughout — there is
-   no dark theme. Type: Inter. Body text is never below 17px, labels never
-   below 14px.
+   Canada Casting Studio — design tokens (v5, "Sky blue")
+   White cards on a light grey page, one sky blue for actions and active
+   states (the colour split from the client's app screens: 55% white, 25%
+   light grey, 15% sky blue, 5% soft grey), rounded cards and outline icons.
+   Bright throughout — there is no dark theme. Type: Inter. Body text is never
+   below 17px, labels never below 14px.
+   Text on a sky blue fill is dark navy (--on-sky); blue used for TEXT on white
+   is the deeper --sky-deep so it passes AA.
+   The token family keeps the --sky- prefix: --sky, --sky-hover, --sky-deep,
+   --sky-soft, --sky-tint, --sky-wash.
    ────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Brand green */
-  --green: #4f7a3a;          /* actions, active states, icons */
-  --green-hover: #426830;    /* pressed / hover on solid green */
-  --green-deep: #3a5e2a;     /* green for TEXT on white (AA) */
-  --green-soft: #dcebcd;     /* icon circles, avatars, selected backgrounds */
-  --green-tint: #eaf3e2;     /* hover and selected rows */
-  --green-wash: #f5f8f2;     /* alternate sections, table heads, sidebars */
+  --sky: #3db8f6;            /* fills: primary buttons, active tab bar, banner */
+  --sky-hover: #2aa7ee;      /* hover on solid sky */
+  --sky-deep: #0b6a9e;       /* blue for TEXT and icons on white (AA) */
+  --sky-soft: #d6eefc;       /* icon circles, avatars, selected backgrounds */
+  --sky-tint: #e8f5fe;       /* hover and selected rows */
+  --sky-wash: #f1f2f6;       /* light grey: page, table heads, tiles */
+  --sky-icon: #2aa7ee;       /* outline icons on grey tiles */
+  --on-sky: #0f2d45;         /* text on sky blue fills (dark navy) */
+  --soft-grey: #e4e5ea;      /* secondary buttons, tags */
 
   /* Surfaces */
   --white: #ffffff;
-  --bg: #ffffff;
+  --bg: #f1f2f6;
   --surface: #ffffff;
-  --surface-2: var(--green-wash);
+  --surface-2: var(--sky-wash);
 
   /* Text */
-  --ink: #1c1f1b;            /* headings and body */
-  --ink-2: #3f453d;
-  --ink-3: #636a60;          /* muted text, AA on white and on the wash */
+  --ink: #1b1f27;            /* headings and body */
+  --ink-2: #3a414d;
+  --ink-3: #5b6270;          /* muted text, AA on white and on the grey */
   --text: var(--ink);
   --text-2: var(--ink-2);
   --text-muted: var(--ink-3);
-  --accent-text: var(--green-deep);
+  --accent-text: var(--sky-deep);
 
   /* Lines */
-  --line: #e6e9e2;
-  --line-strong: #cfd6c8;
+  --line: #e4e5ea;
+  --line-strong: #cfd3db;
   --border: var(--line);
   --border-strong: var(--line-strong);
 
@@ -51,16 +58,16 @@
   --r: 16px;
   --r-lg: 22px;
   --r-control: 12px;
-  --shadow-soft: 0 1px 2px rgba(28, 31, 27, 0.04);
-  --shadow-lift: 0 16px 40px -20px rgba(28, 31, 27, 0.28);
+  --shadow-soft: 0 1px 2px rgba(27, 31, 39, 0.04);
+  --shadow-lift: 0 16px 40px -20px rgba(15, 45, 69, 0.22);
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
   --ease-cut: cubic-bezier(0.77, 0, 0.18, 1);
 
   --gutter: clamp(20px, 4.5vw, 72px);
   --maxw: 1280px;
-  --header-h: 76px;
+  --header-h: 84px;
 
-  --focus: var(--green);
+  --focus: var(--sky-deep);
   --input-bg: var(--white);
 
   color-scheme: light;

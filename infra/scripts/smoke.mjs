@@ -97,6 +97,11 @@ token = ref.data.accessToken;
 await sleep(500);
 const prof = await call('GET', '/accounts/me/profile', null, token);
 ok(prof.status === 200 && prof.data.form?.steps?.length === 4, 'master profile + published master form', prof.data);
+ok(Number.isInteger(prof.data.profile?.memberNo) && prof.data.profile.memberNo > 0, 'member number is assigned in the order people join', prof.data.profile);
+const mr = await call('PUT', '/accounts/me/member-roles', { roles: [{ label: 'Actor', description: '' }, { label: 'Voice artist', description: 'Animation and commercials' }, { label: 'actor', description: '' }] }, token);
+ok(mr.status === 200 && mr.data.profile.memberRoles.length === 2 && mr.data.profile.memberRoles[1].label === 'Voice artist', 'member roles: preset + own role saved, duplicates dropped', mr.data);
+const mrBad = await call('PUT', '/accounts/me/member-roles', { roles: [{ label: '  ', description: 'x' }] }, token);
+ok([400, 422].includes(mrBad.status), 'member roles: blank role name rejected', mrBad.data);
 const sharp = (await import('../../services/media-service/node_modules/sharp/lib/index.js').catch(() => import('sharp'))).default;
 // The test photo carries EXIF metadata, which must not survive in storage.
 const jpeg = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#7a5c2e' } }).withExif({ IFD0: { Copyright: 'CCS-SMOKE-EXIF', Artist: 'Test Camera' } }).jpeg().toBuffer();

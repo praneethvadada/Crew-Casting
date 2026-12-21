@@ -7,6 +7,7 @@ export interface Profile {
   userId: string; email: string; firstName: string; lastName: string; displayName: string | null; dateOfBirth: string | null; gender: string | null;
   phone: string | null; city: string | null; province: string | null; country: string | null; headshotAssetId: string | null;
   data: Record<string, unknown>; completion: number; completedAt: string | null; emailVerified: boolean;
+  memberNo: number | null; memberRoles: { label: string; description: string }[]; createdAt: string;
 }
 export interface Role {
   id: string; slug: string; name: string; tagline: string; description: string; icon: string; currency: string; feeCents: number;

@@ -44,8 +44,8 @@ const OUT = process.argv[2] ?? 'apps/web/public/brand';
   // Printable version on white (receipts, emails).
   await sharp(logo).flatten({ background: '#ffffff' }).png().toFile(`${OUT}/ccs-logo-on-white.png`);
 
-  // Favicons / app icons: the mark on warm ivory.
+  // Favicons / app icons: the mark on white.
   const iconMark = await sharp(mark).resize(400, 400, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-  const icon = await sharp({ create: { width: 512, height: 512, channels: 4, background: '#fbf7ef' } }).composite([{ input: iconMark, gravity: 'centre' }]).png().toBuffer();
+  const icon = await sharp({ create: { width: 512, height: 512, channels: 4, background: '#ffffff' } }).composite([{ input: iconMark, gravity: 'centre' }]).png().toBuffer();
   for (const s of [32, 180, 512]) await sharp(icon).resize(s, s).png().toFile(`${OUT}/icon-${s}.png`);
 })().catch((e) => { console.error(e); process.exit(1); });

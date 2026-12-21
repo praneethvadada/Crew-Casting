@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Icon, IconTile } from '../../components/Icon';
-import { PageLoading, Photo, Status } from '../../components/ui';
+import { PageLoading, Photo, Status, useToast } from '../../components/ui';
 import { get } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { date, daysUntil, moneyExact, relative } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
 import { useAsset, useMyRegistrations, useNotifications, useProfile, useRoles, useThreads } from '../../lib/queries';
 import { RegPass } from './RegPass';
+import { MemberRoles } from './MemberRoles';
 import { useMonetization } from '../../lib/monetization';
 
 /** Before the Master Profile is complete, the studio is an onboarding journey. */
@@ -57,6 +58,7 @@ export default function Dashboard() {
   const { on: monetized } = useMonetization();
   const pays = useQuery({ queryKey: ['payments'], enabled: done && monetized, queryFn: () => get<{ items: any[] }>('/payments/me/payments') });
   const head = useAsset(p?.headshotAssetId);
+  const toast = useToast();
   if (profile.isLoading || !p) return <PageLoading />;
   if (!done) return <Onboarding completion={p.completion} steps={profile.data?.form?.steps.filter((s) => s.enabled).map((s) => s.title) ?? []} firstName={p.firstName || user?.firstName || ''} emailVerified={!!user?.emailVerified} />;
 
@@ -69,35 +71,58 @@ export default function Dashboard() {
   const name = p.displayName || `${p.firstName} ${p.lastName}`.trim();
   const headUrl = head.data?.asset.variants?.medium ?? head.data?.asset.url;
   const unread = threads.data?.unread ?? 0;
-  const tiles = [
-    { to: '/studio/profile', icon: 'idBadge', title: 'My master profile', text: 'Your details and portfolio' },
-    { to: '/studio/media', icon: 'image', title: 'My media', text: 'Photos, videos and documents' },
-    { to: '/studio/roles', icon: 'layers', title: 'My casting roles', text: active.length ? `${active.length} active registration${active.length === 1 ? '' : 's'}` : 'Register for a role' },
-    { to: '/studio/casting-profile', icon: 'eye', title: 'Casting profile', text: 'See what casting sees' },
-    { to: '/studio/messages', icon: 'mail', title: 'Messages', text: unread ? `${unread} unread` : 'Conversations with casting' },
-    { to: '/studio/settings', icon: 'settings', title: 'Settings and privacy', text: 'Consents and your data' },
-    ...(monetized ? [{ to: '/studio/payments', icon: 'receipt', title: 'Payments and receipts', text: 'Your payment history' }] : []),
+  const first = `${p.firstName} ${p.lastName}`.trim();
+  const place = [p.city, p.province, p.country].filter(Boolean).join(', ');
+  const tiles: { to?: string; icon: string; title: string; soon?: boolean }[] = [
+    { to: '/studio/media?show=image', icon: 'image', title: 'My Images' },
+    { to: '/studio/media?show=reel', icon: 'reel', title: 'My Reels' },
+    { to: '/studio/media?show=video', icon: 'video', title: 'My Videos' },
+    { to: '/studio/media', icon: 'folder', title: 'My Portfolio' },
+    { to: '/studio/profile', icon: 'idBadge', title: 'Master Profile' },
+    { to: '/studio/roles', icon: 'layers', title: 'My Casting Roles' },
+    { to: '/studio/casting-profile', icon: 'eye', title: 'Casting Profile' },
+    { to: '/studio/messages', icon: 'mail', title: unread ? `Messages (${unread})` : 'Messages' },
+    { to: '/studio/settings', icon: 'settings', title: 'Settings and Privacy' },
+    ...(monetized ? [{ to: '/studio/payments', icon: 'receipt', title: 'Payments and Receipts' }] : []),
+    { icon: 'award', title: 'My Credits', soon: true },
+    { icon: 'briefcase', title: 'My Jobs', soon: true },
+    { icon: 'calendar', title: 'Auditions', soon: true },
+    { icon: 'users', title: 'My Network', soon: true },
   ];
 
   return (
     <>
-      <section className="marquee">
-        <div className="container inner">
-          {headUrl ? <Photo className="headshot" src={headUrl} alt={name} priority /> : <Link to="/studio/profile" className="headshot empty">Add your headshot</Link>}
-          <div className="stack">
-            <span className="badge" style={{ alignSelf: 'flex-start' }}><Icon name="check" size={14} stroke={2.6} /> Master profile completed</span>
-            <h1 style={{ marginTop: 10 }}>{name}</h1>
-            <div className="facts">
-              {p.city && <span><Icon name="pin" size={18} />{p.city}{p.province ? `, ${p.province}` : ''}</span>}
-              <span><Icon name="layers" size={18} />{active.length} active role{active.length === 1 ? '' : 's'}</span>
+      <div className="container home-top">
+        <section className="hero-banner" aria-label="Welcome">
+          <h1>Where Talent Meets Opportunity.</h1>
+          <p>Discover. Connect. Create.</p>
+          <div className="row gap-12 wrap">
+            <Link to="/studio/register" className="btn btn-light">Find casting roles</Link>
+            <Link to="/studio/profile" className="btn btn-soft">My Master Profile</Link>
+          </div>
+        </section>
+
+        <section className="profile-card" aria-label="My profile">
+          <div className="pic">
+            {headUrl ? <Photo className="headshot" src={headUrl} alt={name} priority /> : <Link to="/studio/profile" className="headshot empty">Add your picture</Link>}
+            <Link to="/studio/profile" className="btn btn-soft btn-sm"><Icon name="upload" size={16} /> Change picture</Link>
+          </div>
+          <div className="info">
+            <div className="facts-grid">
+              <div><div className="label-sm">Name (official)</div><div className="val-lg">{first || name}</div></div>
+              <div><div className="label-sm">Credit name (official)</div><div className="val-lg">{p.displayName || <Link to="/studio/profile" className="link" style={{ fontSize: 18 }}>Add it in your Master Profile</Link>}</div></div>
+              <div><div className="label-sm">City, state, country</div><div className="val-md">{place || <Link to="/studio/profile" className="link">Add it in your Master Profile</Link>}</div></div>
+              <div><div className="label-sm">Joined</div><div className="val-md row gap-8 wrap">{p.memberNo ? <>Member no. {p.memberNo}</> : 'Member'} <span className="tag-soft">{date(p.createdAt, 'medium')}</span></div></div>
             </div>
-            <div className="row gap-12 wrap" style={{ marginTop: 18 }}>
-              <Link to="/studio/profile" className="btn btn-outline btn-sm"><Icon name="edit" size={16} /> Edit profile</Link>
-              <Link to="/studio/casting-profile" className="btn btn-ghost btn-sm"><Icon name="eye" size={16} /> Preview casting profile</Link>
+            <MemberRoles profile={p} />
+            <div className="row gap-12 wrap">
+              <span className="badge"><Icon name="check" size={14} stroke={2.6} /> Master profile completed</span>
+              <span className="muted small">{active.length} active casting role{active.length === 1 ? '' : 's'}</span>
+              <Link to="/studio/profile" className="btn btn-outline btn-sm"><Icon name="edit" size={16} /> Edit Master Profile</Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <div className="container">
         {expiring.map((r) => (
@@ -111,16 +136,26 @@ export default function Dashboard() {
         ))}
 
         <section className="dash-tiles">
-          <div className="block-head"><h2>My studio</h2></div>
-          <div className="tile-grid">
-            {tiles.map((t) => (
-              <Link key={t.to} to={t.to} className="tile">
-                <IconTile name={t.icon} size="sm" />
-                <h3>{t.title}</h3>
-                <p>{t.text}</p>
-              </Link>
+          <div className="block-head"><h2>My Professional Profile</h2><span className="muted small">Manage your entertainment career</span></div>
+          <div className="tile-grid c3">
+            {tiles.filter((t) => !t.soon).map((t) => (
+              <Link key={t.title} to={t.to!} className="tile"><Icon name={t.icon} size={32} /><h3>{t.title}</h3></Link>
             ))}
           </div>
+          <div className="block-head" style={{ marginTop: 26 }}><h2 style={{ fontSize: 20 }}>Coming soon</h2></div>
+          <div className="tile-grid">
+            {tiles.filter((t) => t.soon).map((t) => (
+              <div key={t.title} className="tile soon" aria-disabled="true"><Icon name={t.icon} size={32} /><h3>{t.title}</h3><span className="tag-soft">Soon</span></div>
+            ))}
+          </div>
+        </section>
+
+        <section className="job-search" id="search" aria-label="Search for auditions and jobs">
+          <div className="row gap-12 wrap"><h2>Find auditions and jobs</h2><span className="tag-soft">Preview</span></div>
+          <form className="row gap-12 wrap" onSubmit={(e) => { e.preventDefault(); toast('Searching auditions and jobs is coming soon. Casting teams contact you through Messages for now.'); }}>
+            <label className="bigsearch"><Icon name="search" size={22} /><input type="search" placeholder="Search for online auditions/jobs" aria-label="Search for online auditions or jobs" /></label>
+            <button className="btn btn-primary btn-lg" type="submit">Search</button>
+          </form>
         </section>
 
         <div className="dash-grid">

@@ -7,7 +7,7 @@ import { Link } from 'react-router';
  */
 type Tone = 'light' | 'dark';
 const src = (name: 'logo' | 'mark' | 'wordmark', tone: Tone) =>
-  tone === 'dark' ? `/brand/ccs-${name}.png` : `/brand/ccs-${name}-light.png`;
+  tone === 'dark' ? `/brand/ccs-${name}.png?v=2` : `/brand/ccs-${name}-light.png?v=2`;
 const blend = (_tone: Tone): React.CSSProperties => ({});
 
 export function Logo({ height = 160, className, tone = 'light' }: { height?: number; className?: string; tone?: Tone }) {
@@ -24,7 +24,7 @@ export function Lockup({ to = '/', height = 40, compact = false, tone = 'light' 
   return (
     <Link to={to} className="lockup" aria-label="Canada Casting Studio Inc. — home">
       <Mark height={height} tone={tone} />
-      {!compact && <img src={src('wordmark', tone)} alt="Canada Casting Studio" style={{ height: height * 0.4, width: 'auto', ...blend(tone) }} className="lockup-word" draggable={false} />}
+      {!compact && <img src={src('wordmark', tone)} alt="Canada Casting Studio" style={{ height: height * 0.5, width: 'auto', ...blend(tone) }} className="lockup-word" draggable={false} />}
     </Link>
   );
 }

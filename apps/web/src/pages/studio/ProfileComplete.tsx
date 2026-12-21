@@ -25,7 +25,7 @@ export default function ProfileComplete() {
         </div>
       </div>
       <div className="stack gap-16" style={{ alignItems: 'center' }}>
-        {url ? <Photo src={url} alt="" style={{ width: 'min(260px, 70vw)', aspectRatio: '1', borderRadius: '50%', border: '6px solid var(--green-soft)' }} /> : <span className="icon-tile lg" style={{ width: 120, height: 120 }}><Icon name="user" size={56} /></span>}
+        {url ? <Photo src={url} alt="" style={{ width: 'min(260px, 70vw)', aspectRatio: '1', borderRadius: '50%', border: '6px solid var(--sky-soft)' }} /> : <span className="icon-tile lg" style={{ width: 120, height: 120 }}><Icon name="user" size={56} /></span>}
         <div className="display-s">{p.displayName || `${p.firstName} ${p.lastName}`}</div>
         {p.city && <span className="muted">{p.city}{p.province ? `, ${p.province}` : ''}</span>}
       </div>

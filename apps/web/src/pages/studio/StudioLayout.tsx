@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Lockup } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import { useAuth } from '../../lib/auth';
@@ -8,11 +8,28 @@ import { initials } from '../../lib/format';
 import { useAsset, useNotifications, useProfile, useThreads } from '../../lib/queries';
 import { useMonetization } from '../../lib/monetization';
 
+/** Top tab row (desktop): Home, Portfolio and the three upload shortcuts. */
+const TABS = [
+  { to: '/studio', label: 'Home', icon: 'home', end: true },
+  { to: '/studio/media', label: 'Portfolio', icon: 'folder', end: true },
+  { to: '/studio/media?add=image', label: 'Upload images', icon: 'image', add: 'image' },
+  { to: '/studio/media?add=video', label: 'Upload videos', icon: 'video', add: 'video' },
+  { to: '/studio/media?add=reel', label: 'Upload reels', icon: 'reel', add: 'reel' },
+];
+/** Bottom tab bar (phones). */
 const NAV = [
   { to: '/studio', label: 'Home', icon: 'home', end: true },
-  { to: '/studio/profile', label: 'My profile', short: 'Profile', icon: 'user' },
+  { to: '/studio/media', label: 'Portfolio', icon: 'folder', end: true },
   { to: '/studio/roles', label: 'My casting roles', short: 'Roles', icon: 'layers', needsProfile: true },
   { to: '/studio/messages', label: 'Messages', icon: 'mail' },
+];
+/** Member menu items that are planned but not built yet. Writings is only listed so the client can decide on it. */
+const SOON = [
+  { label: 'Events', icon: 'calendar', tag: 'Soon' },
+  { label: 'Post', icon: 'edit', tag: 'Soon' },
+  { label: 'Note', icon: 'doc', tag: 'Soon' },
+  { label: 'Group', icon: 'users', tag: 'Soon' },
+  { label: 'Writings', icon: 'pen', tag: 'To be decided' },
 ];
 
 export default function StudioLayout() {
@@ -26,6 +43,8 @@ export default function StudioLayout() {
   const notes = useNotifications();
   const threads = useThreads();
   const [menu, setMenu] = useState(false);
+  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => setMenu(false), [loc.pathname]);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
@@ -44,36 +63,47 @@ export default function StudioLayout() {
   return (
     <div>
       <header className="studio-header">
-        <div className="container inner">
-          <Lockup to="/studio" height={44} />
-          <nav className="studio-nav" aria-label="Studio">
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end} className={n.needsProfile && !profileDone ? 'locked' : undefined} title={n.needsProfile && !profileDone ? 'Available after your Master Profile is complete' : undefined}>
-                {n.label}{n.needsProfile && !profileDone && <Icon name="lock" size={14} />}
-                {n.to.endsWith('messages') && unreadMsgs > 0 && <span className="badge-dot">{unreadMsgs}</span>}
-              </NavLink>
-            ))}
-          </nav>
+        <div className="container head-top">
+          <Lockup to="/studio" height={62} />
+          <form className="head-search" role="search" onSubmit={(e) => { e.preventDefault(); nav(`/studio/media${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`); }}>
+            <Icon name="search" size={20} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your portfolio" aria-label="Search your portfolio" />
+          </form>
           <div className="row gap-8" ref={menuRef} style={{ position: 'relative' }}>
-            <Link to="/studio/notifications" className="btn btn-ghost btn-icon" aria-label={`Notifications${unreadNotes ? ` (${unreadNotes} unread)` : ''}`} style={{ position: 'relative' }}>
-              <Icon name="bell" size={22} />{unreadNotes > 0 && <span className="badge-dot" style={{ position: 'absolute', top: 0, right: -4 }}>{unreadNotes}</span>}
+            <Link to="/studio/notifications" className="icon-btn" aria-label={`Notifications${unreadNotes ? ` (${unreadNotes} unread)` : ''}`}>
+              <Icon name="bell" size={22} />{unreadNotes > 0 && <span className="badge-dot" style={{ position: 'absolute', top: -4, right: -4 }}>{unreadNotes}</span>}
             </Link>
-            <button onClick={() => setMenu(!menu)} style={{ background: 'none', border: 0, padding: 0 }} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">
-              <span className="avatar">{avatar ? <img src={avatar} alt="" /> : initials(name)}</span>
+            <button className="m-btn" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} aria-label="Member menu">
+              {avatar ? <img src={avatar} alt="" /> : 'M'}
             </button>
             {menu && (
               <div className="menu-pop" role="menu">
                 <div style={{ padding: '12px 14px' }}><div className="title">{name}</div><div className="muted xsmall">{user?.email}</div></div>
                 <hr />
+                <Link to="/studio/profile" role="menuitem"><Icon name="user" size={18} /> My Master Profile</Link>
+                <Link to="/studio/roles" role="menuitem"><Icon name="layers" size={18} /> My casting roles</Link>
+                <Link to="/studio/messages" role="menuitem"><Icon name="mail" size={18} /> Messages{unreadMsgs > 0 && <span className="badge-dot" style={{ marginLeft: 'auto' }}>{unreadMsgs}</span>}</Link>
                 <Link to="/studio/casting-profile" role="menuitem"><Icon name="eye" size={18} /> Preview my casting profile</Link>
-                <Link to="/studio/media" role="menuitem"><Icon name="image" size={18} /> My media</Link>
                 {paid && <Link to="/studio/payments" role="menuitem"><Icon name="receipt" size={18} /> Payments & receipts</Link>}
                 <Link to="/studio/settings" role="menuitem"><Icon name="settings" size={18} /> Settings & privacy</Link>
+                <hr />
+                <div className="menu-label">Coming to the member menu</div>
+                {SOON.map((i) => (
+                  <span key={i.label} className="soon-item" role="menuitem" aria-disabled="true"><Icon name={i.icon} size={18} /> {i.label}<span className="tag">{i.tag}</span></span>
+                ))}
                 <hr />
                 <button role="menuitem" onClick={async () => { await logout(); qc.clear(); nav('/'); }}><Icon name="logout" size={18} /> Sign out</button>
               </div>
             )}
           </div>
+        </div>
+        <div className="container">
+          <nav className="studio-tabs" aria-label="Studio">
+            {TABS.map((t) => {
+              const active = t.add ? loc.pathname === '/studio/media' && params.get('add') === t.add : t.to === '/studio/media' ? loc.pathname === '/studio/media' && !params.get('add') : loc.pathname === t.to;
+              return <Link key={t.to} to={t.to} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}><Icon name={t.icon} size={22} />{t.label}</Link>;
+            })}
+          </nav>
         </div>
       </header>
       {user && !user.emailVerified && !loc.pathname.endsWith('verify-email') && (

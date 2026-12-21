@@ -19,17 +19,17 @@ const esc = (s: unknown) =>
  */
 const FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 function layout(title: string, bodyHtml: string, cta?: { label: string; href: string }) {
-  return `<!doctype html><html><body style="margin:0;background:#f5f8f2;font-family:${FONT};color:#1c1f1b">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f8f2;padding:40px 16px">
+  return `<!doctype html><html><body style="margin:0;background:#f1f2f6;font-family:${FONT};color:#1b1f27">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f2f6;padding:40px 16px">
   <tr><td align="center">
     <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
-      <tr><td style="padding:0 0 20px;font-size:20px;font-weight:700;color:#3a5e2a">Canada Casting Studio</td></tr>
-      <tr><td style="background:#ffffff;border:1px solid #e6e9e2;border-radius:16px;padding:36px 32px">
-        <h1 style="margin:0 0 18px;font-weight:700;font-size:26px;line-height:1.25;color:#1c1f1b">${esc(title)}</h1>
-        <div style="font-size:17px;line-height:1.65;color:#3f453d">${bodyHtml}</div>
-        ${cta ? `<p style="margin:28px 0 0"><a href="${esc(cta.href)}" style="display:inline-block;background:#4f7a3a;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 26px;border-radius:12px">${esc(cta.label)}</a></p>` : ''}
+      <tr><td style="padding:0 0 20px;font-size:20px;font-weight:700;color:#0b6a9e">Canada Casting Studio</td></tr>
+      <tr><td style="background:#ffffff;border:1px solid #e4e5ea;border-radius:16px;padding:36px 32px">
+        <h1 style="margin:0 0 18px;font-weight:700;font-size:26px;line-height:1.25;color:#1b1f27">${esc(title)}</h1>
+        <div style="font-size:17px;line-height:1.65;color:#3a414d">${bodyHtml}</div>
+        ${cta ? `<p style="margin:28px 0 0"><a href="${esc(cta.href)}" style="display:inline-block;background:#3db8f6;color:#0f2d45;text-decoration:none;font-size:16px;font-weight:600;padding:14px 26px;border-radius:12px">${esc(cta.label)}</a></p>` : ''}
       </td></tr>
-      <tr><td style="padding:22px 0 0;font-size:14px;line-height:1.6;color:#636a60">Canada Casting Studio Inc.<br/>You are receiving this because you have an account with us.</td></tr>
+      <tr><td style="padding:22px 0 0;font-size:14px;line-height:1.6;color:#5b6270">Canada Casting Studio Inc.<br/>You are receiving this because you have an account with us.</td></tr>
     </table>
   </td></tr></table></body></html>`;
 }
@@ -41,7 +41,7 @@ const templates: Record<string, Template> = {
     subject: `${d.code} is your Canada Casting Studio verification code`,
     text: `Hi ${d.firstName}, your verification code is ${d.code}. It expires in 15 minutes.`,
     html: layout('Verify your email', `<p>Hi ${esc(d.firstName)},</p><p>Enter this code to verify your email address:</p>
-      <p style="display:inline-block;font-size:34px;font-weight:700;letter-spacing:.3em;color:#3a5e2a;background:#dcebcd;border-radius:12px;padding:12px 22px;margin:18px 0">${esc(d.code)}</p>
+      <p style="display:inline-block;font-size:34px;font-weight:700;letter-spacing:.3em;color:#0b6a9e;background:#d6eefc;border-radius:12px;padding:12px 22px;margin:18px 0">${esc(d.code)}</p>
       <p>The code expires in 15 minutes. If you didn't create an account, you can ignore this email.</p>`),
   }),
   'password-reset': (d) => ({

@@ -1,4 +1,4 @@
-/** Outline icon set: rounded 1.8px strokes on a 24px grid, drawn to sit inside a soft green circle. */
+/** Outline icon set: rounded 1.8px strokes on a 24px grid, drawn to sit inside a soft blue circle. */
 const P: Record<string, string> = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
@@ -60,6 +60,9 @@ const P: Record<string, string> = {
   swords: 'M4 4l11 11M12.500 17.500l5-5M15 15l4 4M20 4L9 15M11.500 17.500l-5-5M9 15l-4 4',
   armchair: 'M7 11V8a3 3 0 013-3h4a3 3 0 013 3v3M5 11a2 2 0 012 2v2h10v-2a2 2 0 114 0v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4a2 2 0 012-2zM6 20v1M18 20v1',
   userSquare: 'M6 3h12a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V6a3 3 0 013-3zM12 11a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM7 18c.800-2.200 2.600-3.200 5-3.200s4.200 1 5 3.200',
+  reel: 'M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zM10 9.500l5 2.500-5 2.500z',
+  pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+  briefcase: 'M5 8h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2v-8a2 2 0 012-2zM9 8V6a1 1 0 011-1h4a1 1 0 011 1v2M3 13h18',
   flame: 'M12 3c.600 3.200 4.500 4.800 4.500 9.500a4.500 4.500 0 01-9 0c0-1.800.800-3 1.800-4 .100 1.200.700 2 1.500 2.500C10.500 9 11 6 12 3z',
 };
 
@@ -90,7 +93,7 @@ export function Icon({ name, size = 18, stroke = 1.8, className, title }: { name
   );
 }
 
-/** An outline icon inside a soft green circle (role cards, dashboard tiles). */
+/** An outline icon inside a soft blue circle (role cards, dashboard tiles). */
 export function IconTile({ name, size = 'md', square }: { name: string; size?: 'sm' | 'md' | 'lg'; square?: boolean }) {
   const px = size === 'lg' ? 30 : size === 'sm' ? 20 : 24;
   return <span className={`icon-tile ${size === 'md' ? '' : size} ${square ? 'square' : ''}`}><Icon name={name} size={px} /></span>;

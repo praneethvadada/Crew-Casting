@@ -30,11 +30,12 @@ The owner asked for the documents to be updated **every time** work is done. In 
 Docs must describe the code as it actually is.
 
 ## Non-negotiables
-- **Design ("Fresh green"):**
-  - White pages with soft green washes, one green (`#4f7a3a`) for actions and active states, rounded cards with hairline borders, and outline icons in soft green circles. Status uses soft rounded badges.
+- **Design ("Sky blue"):**
+  - White cards on a light grey page, one sky blue (`#3db8f6`) for actions and active states with dark navy text on it (`#0f2d45`), rounded cards, soft grey secondary buttons and outline icons (the client's colour split: 55% white, 25% light grey, 15% sky blue, 5% soft grey). Blue used as text on white is the deeper `#0b6a9e`. Status uses soft rounded badges.
   - Inter only; body text ≥ 17px, labels ≥ 14px; sentence case.
   - **No dark theme anywhere.** No tiny uppercase labels, glassmorphism or decorative gradients.
   - **No website photographs.** Pages are built from type, cards and icons; the only images are people's own uploads (headshots, galleries). Each casting role has an admin-chosen icon instead of a cover photo.
+  - **Logo:** the red "C" artwork (`infra/brand/ccs-logo-source.png`, transparent), always the original colours, and **always with its shadow** (the client requires it).
   - See `docs/10-frontend.md`.
 - **Images:** the website shows no stock or decorative photographs. The admin image library (Admin → Imagery & rights, with rights records) is kept for later use; if a photograph is ever shown again it must come from there. Never hard-code image URLs in the web app.
 - **Flow order:** signup → Master Profile (must be 100%) → register as → requirements → role form + media → review → payment → active. Registration is blocked server-side until the profile is complete.

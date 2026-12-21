@@ -41,5 +41,5 @@ See [`docs/STATUS.md`](docs/STATUS.md) for the current, detailed status and pend
 The official logo lives at `infra/brand/ccs-logo-source.png`. `node infra/scripts/brand-assets.cjs apps/web/public/brand`
 regenerates every logo, mark, wordmark and icon file from it (trim/crop/resize only).
 
-The website shows no photographs (the "Fresh green" theme is built from type, cards and icons). The admin image library (Admin → Imagery & rights) is kept for later use.
+The website shows no photographs (the "Sky blue" theme is built from type, cards and icons). The admin image library (Admin → Imagery & rights) is kept for later use.
 Legal documents are drafts for review by Canadian privacy counsel.

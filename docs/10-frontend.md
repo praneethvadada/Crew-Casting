@@ -24,10 +24,10 @@ apps/web/
   src/components/
     Brand.tsx                Logo, Mark, Lockup — always the official artwork (/brand/ccs-*.png)
     RoleCard.tsx             one casting role as a card: icon, name, tagline, validity (price only while monetization is on)
-    SiteChrome.tsx           public header and footer (white header, green-wash footer: logo + statement, three link columns)
+    SiteChrome.tsx           public header and footer (white header, light grey footer: logo + statement, three link columns)
     ui.tsx                   Status, Spinner, PageLoading, Photo, Modal, Toast, Ring, Empty, ErrorNote, Confirm
     Media.tsx                VideoPlayer (hls.js with auth), Lightbox, AssetThumb
-    Icon.tsx                 outline icon set (rounded 1.8px strokes), IconTile (icon in a soft green circle), ROLE_ICONS (the icons an admin can give a role)
+    Icon.tsx                 outline icon set (rounded 1.8px strokes), IconTile (icon in a soft blue circle), ROLE_ICONS (the icons an admin can give a role)
   src/forms/
     FormWizard.tsx           the wizard used for Master Profile, role forms and admin preview:
                              progress rail (completion %, "Step X of N"), per-step save, "Save & continue later",
@@ -71,7 +71,7 @@ apps/web/
 | `/studio/casting-profile` | How casting sees me |
 | `/studio/messages`, `/studio/messages/:id` | Inbox |
 | `/studio/payments`, `/studio/payments/:id/receipt` | Payment history, printable receipt |
-| `/studio/notifications`, `/studio/settings`, `/studio/media` | Notifications; settings (password, sessions, email preferences, privacy requests, data export); media library |
+| `/studio/notifications`, `/studio/settings`, `/studio/media` | Notifications; settings (password, sessions, email preferences, privacy requests, data export); Portfolio (images, videos and reels with upload buttons; `?add=image|video|reel` scrolls to an upload card, `?show=…` pre-selects a filter, `?q=` searches) |
 
 - **Navigation:** Home · My profile · My casting roles 🔒 · Messages. The locked items open once the Master Profile is complete. On mobile the navigation is a bottom tab bar.
 - **Banner:** an email-verification banner shows until the email is verified.
@@ -108,46 +108,51 @@ apps/web/
 - **Forms:** validated client-side with the same `@ccs/shared/form-engine` as the server, and the server's field errors are mapped back onto fields.
 - **Uploads:** files go straight to S3 via a presigned PUT (`lib/upload.ts`), and the form stores asset IDs.
 
-## Design system — "Fresh green" (2026-12-09, chosen by the client)
+## Design system — "Sky blue" (2026-12-21, from the client's app screens)
 
-The earlier "Pearl Cinema" theme (ivory, champagne gold, burgundy, serif headings and photographs) was replaced by a clean app-style theme. Every new screen must follow these rules.
+It replaced "Fresh green" (2026-12-09), which replaced "Pearl Cinema". Every new screen must follow these rules.
 
-1. **Colour** (`src/styles/tokens.css`):
+1. **Colour** (`src/styles/tokens.css`). The client's split is 55% white, 25% light grey, 15% sky blue, 5% soft grey. The token family keeps the `--sky-` prefix.
 
    | Role | Token | Value |
    |---|---|---|
-   | Actions, active states, icons | `--green` | `#4f7a3a` |
-   | Hover on solid green | `--green-hover` | `#426830` |
-   | Green text on white (AA contrast) | `--green-deep` | `#3a5e2a` |
-   | Icon circles, avatars, selected backgrounds | `--green-soft` | `#dcebcd` |
-   | Hover and selected rows | `--green-tint` | `#eaf3e2` |
-   | Alternate sections, table heads, sidebars | `--green-wash` | `#f5f8f2` |
-   | Page and card background | `--white` | `#ffffff` |
-   | Text | `--ink`, `--ink-2`, `--ink-3` | `#1c1f1b`, `#3f453d`, `#636a60` |
-   | Lines | `--line`, `--line-strong` | `#e6e9e2`, `#cfd6c8` |
+   | Fills: primary buttons, active tab bar, banner | `--sky` | `#3db8f6` |
+   | Hover on solid sky | `--sky-hover` | `#2aa7ee` |
+   | Text on a sky fill (dark navy) | `--on-sky` | `#0f2d45` |
+   | Blue as TEXT or icon on white (AA contrast) | `--sky-deep` | `#0b6a9e` |
+   | Outline icons on grey tiles | `--sky-icon` | `#2aa7ee` |
+   | Icon circles, avatars, selected backgrounds | `--sky-soft` | `#d6eefc` |
+   | Hover and selected rows | `--sky-tint` | `#e8f5fe` |
+   | Page background, tiles, table heads (light grey) | `--bg`, `--sky-wash` | `#f1f2f6` |
+   | Secondary buttons, tags (soft grey) | `--soft-grey` | `#e4e5ea` |
+   | Cards | `--white` | `#ffffff` |
+   | Text | `--ink`, `--ink-2`, `--ink-3` | `#1b1f27`, `#3a414d`, `#5b6270` |
+   | Lines | `--line`, `--line-strong` | `#e4e5ea`, `#cfd3db` |
    | Status (text on a soft background) | `--ok`, `--warn`, `--danger`, `--info` | each with a `-bg` variant |
 
-   **There is no dark theme.** Green marks the main action and active states; most of every page stays white or the soft green wash.
-2. **Type:** Inter only (400 to 800). Headings are bold with tight tracking; body 17px, small text at least 15px, the smallest labels 14px. Sentence case everywhere. An `em` inside a heading is green, not italic.
-3. **Shape:** cards are white with a 1px `--line` border and a 16px radius (`--r`), controls 12px (`--r-control`), badges fully rounded. Almost no shadow: a hover lift on cards, and popovers and modals.
-4. **Icons:** outline icons (`Icon`, rounded 1.8px strokes). Cards and tiles show the icon inside a soft green circle (`IconTile`). Each casting role has an admin-chosen `icon` (Admin → Casting roles → Icon) instead of a cover photograph.
-5. **No photographs on the website.** Pages are built from type, cards and icons. The only images are people's own uploads (headshots, galleries, reels) in the studio and the casting profile. The admin image library (Imagery & rights) is kept for later use, but nothing reads it.
-6. **Patterns:**
+   **There is no dark theme.** Sky blue marks the main action and active states. White text is never put on sky blue (it fails contrast): use `--on-sky`.
+2. **Type:** Inter only (400 to 800). Headings are bold with tight tracking; body 17px, small text at least 15px, the smallest labels 14px. Sentence case everywhere (the tab and tile names follow the client's wording, for example "My Professional Profile"). An `em` inside a heading is blue (`--sky-deep`), not italic.
+3. **Shape:** cards are white with a 1px `--line` border and a 16–22px radius, controls 12px, badges and search fields fully rounded. Almost no shadow.
+4. **Icons:** outline icons (`Icon`, rounded 1.8px strokes), sky blue on the grey tiles, in a soft blue circle (`IconTile`) on cards. Each casting role has an admin-chosen `icon` instead of a cover photograph.
+5. **No photographs on the website.** The only images are people's own uploads (headshots, images, videos, reels). The admin image library is kept for later use, but nothing reads it.
+6. **Studio shell** (`StudioLayout.tsx`): a white header with the logo lockup, a "Search your portfolio" field, the bell and the round **M** member button (it shows the member's picture once they have one), and a tab row under it: Home, Portfolio, Upload images, Upload videos, Upload reels (a blue bar marks the active tab). The M menu lists My Master Profile, My casting roles, Messages, Preview my casting profile, Payments (only when monetization is on), Settings & privacy, then the planned items as disabled rows (Events, Post, Note, Group: "Soon"; Writings: "To be decided"), then Sign out. On phones the tab row and search are hidden and a bottom bar shows Home, Portfolio, Roles, Messages.
+7. **Home** (`Dashboard.tsx`) once the Master Profile is complete: a sky blue banner ("Where Talent Meets Opportunity."), the profile card (picture, Name (official), Credit name (official) = the stage name from the Master Profile, City / state / country, "Joined: Member no. N", and the Roles editor), the **My Professional Profile** grid of grey tiles (images, reels, videos, portfolio, Master Profile, casting roles, casting profile, messages, settings, and payments when monetization is on), a "Coming soon" row (My Credits, My Jobs, Auditions, My Network), a "Find auditions and jobs" search (a preview: it only shows a "coming soon" message), then the existing roles, messages and notifications.
+8. **Patterns:**
    - `role-card` in a `role-grid` (casting roles);
-   - `tile` in a `tile-grid` (studio links and the home page preview);
+   - `tile` in a `tile-grid` (studio links; grey tiles on Home);
    - `step-card` (how it works);
-   - `badge` (small label) and `status` (state badge);
-   - `cta-card` (green call to action);
-   - `page-band` (studio page headers);
+   - `badge` (small label), `tag-soft` (grey tag) and `status` (state badge);
+   - `hero-banner`, `profile-card`, `chip` (role chips), `upload-card` (Portfolio);
+   - `cta-card` (sky blue call to action);
    - `a-card` and `kpi` (admin).
-7. **Motion:** short fade-and-rise reveals (`useReveal`) and a hover lift on cards. `prefers-reduced-motion` is respected.
-8. **Readable controls:** inputs are 54px tall, buttons 16px text. The layout must work at phone width (no horizontal scroll); breakpoints are around 980px and 960px. On phones the studio uses a bottom tab bar with icons.
-9. **Logo:** always the official artwork from `/brand/`, never redrawn, recoloured or reinterpreted. Variants come from `infra/scripts/brand-assets.cjs`.
-10. **Emails:** table-based layout in the same palette (white card on a soft green wash, green button, system sans-serif).
+9. **Motion:** short fade-and-rise reveals (`useReveal`) and a hover lift on cards. `prefers-reduced-motion` is respected.
+10. **Readable controls:** inputs are 54px tall, buttons 16px text. The layout must work at phone width (no horizontal scroll); breakpoints are around 980px and 960px.
+11. **Logo:** the red "C" artwork (transparent PNG at `infra/brand/ccs-logo-source.png`; variants in `/brand/` come from `infra/scripts/brand-assets.cjs`), never redrawn or recoloured, and its drop shadow must stay (it is stored as transparency). Brand URLs carry `?v=2` for cache busting. The lockup is the mark plus the wordmark image.
+12. **Emails:** table-based layout in the same palette (white card on the light grey, sky blue button with navy text, system sans-serif).
 
 **Final visual test.** Before a screen is done, ask:
 - Is the type comfortably readable, on a phone too?
-- Is green used for the main action and active states only?
+- Is sky blue used for the main action and active states only, with dark text on it?
 - Do the cards, icons and spacing line up?
 
 Stylesheets:

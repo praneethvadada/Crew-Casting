@@ -28,7 +28,7 @@ export default function Talent() {
         <div className="talent-grid">
           {data.items.map((t) => (
             <Link to={`/admin/talent/${t.userId}`} className="talent-card" key={t.userId}>
-              {t.headshotUrl ? <Photo src={t.headshotUrl} alt="" /> : <div className="photo tile-fallback" style={{ position: 'relative', aspectRatio: '4/5' }}><img src="/brand/ccs-mark-light.png" alt="" /></div>}
+              {t.headshotUrl ? <Photo src={t.headshotUrl} alt="" /> : <div className="photo tile-fallback" style={{ position: 'relative', aspectRatio: '4/5' }}><img src="/brand/ccs-mark-light.png?v=2" alt="" /></div>}
               <div className="body">
                 <span className="nm">{t.name}</span>
                 <span className="muted xsmall">{[t.age ? `Age ${t.age}` : null, t.city, t.province].filter(Boolean).join(' · ')}</span>

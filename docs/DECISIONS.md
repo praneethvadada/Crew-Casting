@@ -203,3 +203,11 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
 - **Consequences:** `CLAUDE.md` and `docs/10-frontend.md` now describe the new theme. Rules that banned cards, pills and badges no longer apply; "no dark theme", "no tiny text" and "no hard-coded image URLs" still do.
 - **Rejected:** only recolouring the old layout (the client wanted new designs), and deleting the image library (it is still part of the rights record).
 
+### D-34: "Sky blue" theme and member profile page; Writings not built (2026-12-21)
+- **Supersedes D-33's colours** (the rest of D-33 still holds: no photographs, no dark theme, no tiny text, outline icons). The client's app screens use white, light grey and sky blue (55/25/15/5). The new red "C" logo is shown in its original colours on white.
+- **Text on sky blue is navy**, never white (contrast); blue used as text is the deeper `#0b6a9e`.
+- **Member profile page = Home** (picture, official name, credit name, location, member number, roles). **Credit name = the Master Profile's stage name** (no new field). **Member number** is a database sequence, assigned when the profile row is created; existing members were numbered by join date. **Roles on Home** (Actor, Crew, own role + description) are stored in `profiles.member_roles` and are separate from casting role registrations, which keep their own flow.
+- **Not built, by decision:** Writings (quotes, poems, articles) were never part of the product and are only listed as "To be decided". Events, Post, Note, Group, My Credits, My Jobs, Auditions and My Network are shown as "Soon" placeholders so the client can see the intended layout.
+- **Open:** the auditions and jobs search and "Find casting roles" language touch D-23 (talent do not apply; casting contacts them). The search is a preview that does nothing. A member network would also change the privacy promise (only casting teams see a member), so it needs its own decision.
+- **Rejected:** keeping the green theme with a blue accent (the client sent blue screens), and building the social features before the privacy decision.
+
