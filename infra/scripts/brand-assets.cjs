@@ -47,5 +47,16 @@ const OUT = process.argv[2] ?? 'apps/web/public/brand';
   // Favicons / app icons: the mark on white.
   const iconMark = await sharp(mark).resize(400, 400, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
   const icon = await sharp({ create: { width: 512, height: 512, channels: 4, background: '#ffffff' } }).composite([{ input: iconMark, gravity: 'centre' }]).png().toBuffer();
-  for (const s of [32, 180, 512]) await sharp(icon).resize(s, s).png().toFile(`${OUT}/icon-${s}.png`);
+  for (const s of [32, 48, 180, 192, 512]) await sharp(icon).resize(s, s).png().toFile(`${OUT}/icon-${s}.png`);
+
+  // favicon.ico (PNG-compressed 16/32/48 entries) — browsers ask for /favicon.ico on their own, so it lives at the site root.
+  const pngs = await Promise.all([16, 32, 48].map((n) => sharp(icon).resize(n, n).png().toBuffer()));
+  const head = Buffer.alloc(6); head.writeUInt16LE(1, 2); head.writeUInt16LE(pngs.length, 4);
+  let offset = 6 + 16 * pngs.length;
+  const dir = pngs.map((b, i) => { const e = Buffer.alloc(16); const n = [16, 32, 48][i]; e[0] = n; e[1] = n; e.writeUInt16LE(1, 4); e.writeUInt16LE(32, 6); e.writeUInt32LE(b.length, 8); e.writeUInt32LE(offset, 12); offset += b.length; return e; });
+  require('node:fs').writeFileSync(`${OUT}/../favicon.ico`, Buffer.concat([head, ...dir, ...pngs]));
+
+  // Social-share card (1200x630): the full logo with its shadow, centred on white.
+  const card = await sharp(logo).resize({ height: 540, fit: 'inside' }).toBuffer();
+  await sharp({ create: { width: 1200, height: 630, channels: 4, background: '#ffffff' } }).composite([{ input: card, gravity: 'centre' }]).png({ compressionLevel: 9 }).toFile(`${OUT}/og-image.png`);
 })().catch((e) => { console.error(e); process.exit(1); });

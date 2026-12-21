@@ -175,3 +175,7 @@ Stylesheets:
 ## Site gate and monetization (2026-12-03)
 - `components/SiteGate.tsx` wraps the whole app: it asks `/site/status` and shows the passcode form while locked.
 - `lib/monetization.ts` (`useMonetization`) reads the public setting; it counts as off until loaded. Every amount and payment wording is conditional on it. `components/MonetizedOnly.tsx` redirects the payment routes, and `Status` relabels payment statuses while off. New screens that show money must use the hook.
+
+### Tab icon, SEO and sharing
+
+`index.html` carries the favicon (`/favicon.ico` plus PNG 32/48 and the 180px Apple icon), canonical link, Open Graph and Twitter tags (share image `/brand/og-image.png`, 1200x630), the web manifest and the theme colour. `robots.txt` blocks `/studio`, `/admin`, `/api`; `sitemap.xml` lists the public pages. All icons and the share image are produced by `node infra/scripts/brand-assets.cjs apps/web/public/brand` (`favicon.ico` is written to `apps/web/public/`). When the artwork changes, bump the `?v=` number in `index.html`, `site.webmanifest` and `Brand.tsx`. The canonical, share and sitemap URLs name `https://canadacastingstudio.com`; change them if the domain changes.

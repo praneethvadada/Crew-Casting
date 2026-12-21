@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /studio
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+
+Sitemap: https://canadacastingstudio.com/sitemap.xml

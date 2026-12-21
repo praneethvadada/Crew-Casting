@@ -32,7 +32,7 @@ export default function TestCheckout() {
     <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <div className="panel" style={{ width: 'min(480px, 100%)', background: '#fff', boxShadow: '0 30px 80px -40px rgba(0,0,0,.35)' }}>
         <div className="panel-pad stack gap-24">
-          <div className="row between"><img src="/brand/ccs-logo-light.png?v=2" alt="Canada Casting Studio" style={{ height: 72 }} /><span className="status warn">Test mode</span></div>
+          <div className="row between"><img src="/brand/ccs-logo-light.png?v=3" alt="Canada Casting Studio" style={{ height: 72 }} /><span className="status warn">Test mode</span></div>
           <div className="stack gap-4"><span className="muted">{p.description}</span><span className="display-m num">{moneyExact(p.totalCents, p.currency)} <span className="small muted">{p.currency}</span></span></div>
           <div className="callout info"><Icon name="info" size={18} /><span>This is the development payment simulator. In production this step is the secure hosted checkout of the configured provider (Stripe or Moneris). No card details are entered here.</span></div>
           <ErrorNote error={err} />

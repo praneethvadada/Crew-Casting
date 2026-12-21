@@ -7,7 +7,7 @@ import { Link } from 'react-router';
  */
 type Tone = 'light' | 'dark';
 const src = (name: 'logo' | 'mark' | 'wordmark', tone: Tone) =>
-  tone === 'dark' ? `/brand/ccs-${name}.png?v=2` : `/brand/ccs-${name}-light.png?v=2`;
+  tone === 'dark' ? `/brand/ccs-${name}.png?v=3` : `/brand/ccs-${name}-light.png?v=3`;
 const blend = (_tone: Tone): React.CSSProperties => ({});
 
 export function Logo({ height = 160, className, tone = 'light' }: { height?: number; className?: string; tone?: Tone }) {
