@@ -9,7 +9,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/api': { target: 'http://localhost:4000', changeOrigin: false } },
+    proxy: { '/api': { target: process.env.API_PROXY ?? 'http://localhost:4000', changeOrigin: false } },
   },
   build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 900 },
 });

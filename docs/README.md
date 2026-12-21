@@ -20,6 +20,7 @@ This folder is the single source of truth for the platform: what it is, how it's
 | [10-frontend.md](10-frontend.md) | Web app structure, routes, design system rules |
 | [11-deployment.md](11-deployment.md) | Deployment and CI/CD: Docker images, production compose, Nginx, backups, deploy with auto-rollback, operations |
 | [12-go-live-setup.md](12-go-live-setup.md) | **Step-by-step go-live:** Canadian VPS, Cloudflare, AWS (S3, backups, SES), Stripe keys and webhook, GitHub secrets, first deploy |
+| [13-forms-catalogue.md](13-forms-catalogue.md) | **Every form a member fills in** (sign-up, Master Profile, the eight role registration forms), question by question, generated from the seed definitions |
 
 ## How these docs are maintained
 

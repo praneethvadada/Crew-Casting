@@ -18,6 +18,10 @@ Newest first. Each entry says what changed, why, and how it was verified.
 - **Upload client:** `uploadFile` accepts a `label`.
 - **Smoke test:** 3 new checks (member number assigned, member roles saved with duplicates dropped, blank role rejected).
 
+- **Docs:** new `docs/13-forms-catalogue.md` lists every form members fill in (sign-up, Master Profile with 33 questions, the eight role forms), generated from `seed-data.ts`.
+
+- **Dev tooling:** `apps/web/vite.config.ts` reads `API_PROXY` so a second (demo) stack can run on other ports (see `docs/03-local-development.md`).
+
 **Not done / open:** the auditions and jobs search, My Credits, My Jobs, My Network, Events, Post, Note and Group are placeholders only. The jobs search conflicts with the owner's earlier decision that talent do not apply to casting calls (D-23) and needs a decision. Member profiles are visible only to their owner (a network would need a privacy decision first).
 
 **Verified:** typecheck clean in every workspace. On the local stack: the account service applied migration 002 (existing members numbered 1 to 18), Home shows the member number, saving roles (Actor plus a custom "Voice artist") persisted in the database, the Portfolio page renders with the three upload cards, the public home and the studio checked at desktop and phone width. The end-to-end test passes the three new checks but still stops at "master profile complete" on the owner's local database because its Master Profile form has extra required fields (a known local-data issue, not a code failure). **Not deployed.**

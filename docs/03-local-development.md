@@ -173,3 +173,8 @@ To run the production images locally, use `docker compose build`, then `docker c
 
 ## Smoke test: passcode and monetization (2026-12-03)
 The test now has 92 checks. It turns monetization on for the paid journey, tests the free path at the end, and leaves it off. If the stack has a passcode, run it with `SITE_PASSCODE=… node infra/scripts/smoke.mjs`. It expects the seeded forms: extra required fields published on the local Master Profile make it fail at "master profile complete".
+
+## Second stack for demos (optional)
+
+The web dev server reads `API_PROXY` (default `http://localhost:4000`). To run a second, clean copy of the stack next to your normal one (for example to show the standard seeded forms while your main dev database has test fields), create separate databases, seed them, run the services on other ports (4101–4105, gateway 4100), and start Vite with `API_PROXY=http://localhost:4100 vite --port 5174`. Use a different Redis database number (`redis://localhost:6379/7`) so the job queues do not mix. Drop the extra databases when finished.
+
