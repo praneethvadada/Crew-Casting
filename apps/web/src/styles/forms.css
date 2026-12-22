@@ -125,3 +125,10 @@
 .rich-text li { margin: .2em 0; }
 .rich-text a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 .rich-text.lead-text { font-size: clamp(19px, 1.8vw, 24px); line-height: 1.5; }
+
+/* Password box with a show/hide eye button */
+.pw-wrap { position: relative; display: block; width: 100%; }
+.pw-wrap .input { padding-right: 52px; }
+.pw-eye { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--sky-deep); border-radius: 999px; cursor: pointer; }
+.pw-eye:hover { background: var(--sky-tint); }
+.pw-eye:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }

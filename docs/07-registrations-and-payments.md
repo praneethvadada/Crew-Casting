@@ -119,6 +119,17 @@ sequenceDiagram
 - **Renewal:** renewal opens once the registration is `expiring_soon` or `expired`, and checkout uses the renewal fee. The new term starts at the **current expiry date** if it is still in the future, otherwise now. So renewing early never loses paid days.
 - **Free activation** (`POST /me/registrations/:id/activate-free`), used for fee-0 roles and for every role while monetization is off: `payment_pending → paid → active`, or `→ under_verification` if the role requires verification. It also renews an expiring or expired registration, extending from the current expiry. No payment or paid-term record is created.
 
+## Casting roles switch
+**Admin → Settings → Casting roles and registrations** (`castingRolesEnabled`), **off by default** (D-36).
+
+| | Off | On |
+|---|---|---|
+| Casting roles, role forms, registrations, validity, renewals | Hidden everywhere (public site, studio, admin); `GET /roles*` empty or 404, `POST /me/registrations` 404 | Shown; the lifecycle below applies |
+| Talent visibility to casting | Completed Master Profile + Casting Visibility consent in effect; found by category, place, gender, age | An active registration is also required |
+| Prices and payments | Hidden (monetization counts as off) | Governed by the Monetization switch |
+
+Nothing is deleted when it is off: roles, forms, prices, registrations and payment records stay and work again when it is switched on. Existing registrations and payments still process while off, so nothing in flight is stranded.
+
 ## Monetization switch
 **Admin → Settings → Monetization** (`monetizationEnabled`), **off by default**.
 

@@ -1,5 +1,6 @@
 import type { ConditionGroup, ConditionRule, FieldOption, FormField, FormSection, FormStep } from '@ccs/shared/form-engine';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { Spinner } from '../../components/ui';
 import { ApiError, patch } from '../../lib/api';
@@ -168,6 +169,9 @@ export function FieldInspector({ field, types, candidates, allowRole, readOnly, 
           <label className="switch"><input type="checkbox" checked={f.enabled} onChange={(e) => set('enabled', e.target.checked)} /><span className="track" /><span>Enabled</span></label>
         </div>
 
+        {f.type === 'talent_category' && (
+          <div className="group"><div className="callout info" style={{ fontSize: 15 }}><Icon name="info" size={18} /><span>The category list and single or multiple choice are set in <Link to="/admin/categories" className="link">Talent categories</Link>.</span></div></div>
+        )}
         {t?.hasOptions && (
           <div className="group"><h4>Options</h4><OptionsEditor options={f.options ?? []} onChange={(o) => set('options', o)} readOnly={readOnly} /></div>
         )}

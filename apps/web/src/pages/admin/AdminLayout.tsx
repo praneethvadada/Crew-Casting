@@ -5,7 +5,11 @@ import { Logo } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import { isAdminUser, useAuth } from '../../lib/auth';
 import { initials } from '../../lib/format';
+import { useCastingRoles } from '../../lib/features';
 import { useMonetization } from '../../lib/monetization';
+
+/** Pages that only exist while casting roles are switched on (Admin → Settings). */
+const ROLE_PAGES = ['/admin/roles', '/admin/registrations', '/admin/payments'];
 
 const GROUPS: { label: string; items: { to: string; label: string; icon: string; end?: boolean; adminOnly?: boolean }[] }[] = [
   { label: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: 'grid', end: true, adminOnly: true }] },
@@ -17,6 +21,7 @@ const GROUPS: { label: string; items: { to: string; label: string; icon: string;
   ] },
   { label: 'Casting setup', items: [
     { to: '/admin/roles', label: 'Casting roles', icon: 'layers', adminOnly: true },
+    { to: '/admin/categories', label: 'Talent categories', icon: 'user', adminOnly: true },
     { to: '/admin/forms', label: 'Form builder', icon: 'edit', adminOnly: true },
     { to: '/admin/imagery', label: 'Imagery & rights', icon: 'image', adminOnly: true },
   ] },
@@ -39,6 +44,7 @@ export default function AdminLayout() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const { on: paid } = useMonetization();
+  const { on: rolesOn } = useCastingRoles();
   const admin = isAdminUser(user);
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => { if (!admin && (loc.pathname === '/admin' || loc.pathname === '/admin/')) nav('/admin/talent', { replace: true }); }, [admin, loc.pathname, nav]);
@@ -49,7 +55,7 @@ export default function AdminLayout() {
         <div className="brand"><Link to="/admin"><Logo height={96} /></Link><span className="muted xsmall">Casting operations</span></div>
         <nav aria-label="Operations">
           {GROUPS.map((g) => {
-            const items = g.items.filter((i) => (admin || !i.adminOnly) && (paid || i.to !== '/admin/payments'));
+            const items = g.items.filter((i) => (admin || !i.adminOnly) && (paid || i.to !== '/admin/payments') && (rolesOn || !ROLE_PAGES.includes(i.to)));
             if (!items.length) return null;
             return (
               <div key={g.label}>

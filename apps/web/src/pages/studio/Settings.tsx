@@ -2,15 +2,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
-import { ErrorNote, Modal, Spinner, Status, useToast } from '../../components/ui';
+import { ErrorNote, Modal, PasswordInput, Spinner, Status, useToast } from '../../components/ui';
 import { get, post, put } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { date, dateTime } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
+import { useCastingRoles } from '../../lib/features';
 
 const DOC_NAME: Record<string, string> = { terms: 'Terms of Service', privacy: 'Privacy Policy', casting_visibility: 'Casting Visibility Consent' };
 
 export default function Settings() {
+  const { on: rolesOn } = useCastingRoles();
   useDocumentTitle('Settings & privacy');
   const { user } = useAuth();
   const toast = useToast();
@@ -49,8 +51,8 @@ export default function Settings() {
           <h3 className="small" style={{ fontWeight: 700 }}>Change password</h3>
           <ErrorNote error={pwErr} />
           <div className="pair">
-            <input className="input" type="password" placeholder="Current password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
-            <input className="input" type="password" placeholder="New password (10+ characters)" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
+            <PasswordInput placeholder="Current password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
+            <PasswordInput placeholder="New password (10+ characters)" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
           </div>
           <button className="btn btn-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled={!pw.currentPassword || pw.newPassword.length < 10} onClick={async () => { setPwErr(null); try { await post('/auth/password/change', pw); setPw({ currentPassword: '', newPassword: '' }); toast('Password updated'); } catch (e) { setPwErr(e); } }}>Update password</button>
           <hr />
@@ -60,7 +62,7 @@ export default function Settings() {
 
         <section className="panel panel-pad stack gap-16">
           <h2 className="title">Notifications</h2>
-          {prefs.data && [['emailRegistration', 'Registration updates', 'Activation, expiry reminders and renewals'], ['emailOpportunities', 'Announcements', 'News and updates from our casting team'], ['emailMessages', 'Messages', 'When the casting team sends you a message']].map(([k, t, d]) => (
+          {prefs.data && ([['emailRegistration', 'Registration updates', 'Activation, expiry reminders and renewals'], ['emailOpportunities', 'Announcements', 'News and updates from our casting team'], ['emailMessages', 'Messages', 'When the casting team sends you a message']] as string[][]).filter(([k]) => rolesOn || k !== 'emailRegistration').map(([k, t, d]) => (
             <label className="switch row between" key={k} style={{ justifyContent: 'space-between' }}>
               <span className="stack gap-4"><strong className="small">{t}</strong><span className="xsmall muted">{d}</span></span>
               <span><input type="checkbox" checked={!!prefs.data.preferences[k]} onChange={(e) => setPref(k, e.target.checked)} /><span className="track" /></span>
@@ -93,7 +95,7 @@ export default function Settings() {
               catch (e) { toast((e as Error).message, 'error'); } finally { setWithdrawing(false); }
             }}>{withdrawing ? <Spinner size={16} /> : 'Withdraw consent'}</button></>}>
             {withdraw?.documentType === 'casting_visibility'
-              ? <p>Casting professionals will no longer be able to find or view your casting profile. Your Master Profile, registrations and media are kept, and you can give consent again here at any time.</p>
+              ? <p>Casting professionals will no longer be able to find or view your casting profile. Your Master Profile{rolesOn ? ', registrations' : ''} and media are kept, and you can give consent again here at any time.</p>
               : <p>This document is required to use Canada Casting Studio. After withdrawing, you will be asked to accept it again before continuing. If you want us to stop processing your information entirely, submit a deletion request below instead.</p>}
           </Modal>
         </section>
@@ -117,7 +119,7 @@ export default function Settings() {
       <Modal open={!!reqType} onClose={() => setReqType(null)} eyebrow="Privacy request" title={reqType === 'deletion' ? 'Request account deletion' : reqType === 'correction' ? 'Request a correction' : 'Request an access report'}
         footer={<><button className="btn btn-ghost" onClick={() => setReqType(null)}>Cancel</button><button className={`btn ${reqType === 'deletion' ? 'btn-danger' : 'btn-primary'}`} onClick={async () => { try { await post('/accounts/me/data-requests', { type: reqType, note: reqNote || undefined }); toast('Request received. We’ll respond within 30 days.'); } catch (e) { toast((e as Error).message, 'error'); } setReqType(null); setReqNote(''); requests.refetch(); }}>Submit request</button></>}>
         <div className="stack gap-12">
-          {reqType === 'deletion' && <div className="callout danger"><Icon name="alert" /><span>Deleting your account removes your profile, media and registrations. Records we must keep by law (such as payment receipts) are retained for the required period.</span></div>}
+          {reqType === 'deletion' && <div className="callout danger"><Icon name="alert" /><span>Deleting your account removes your profile, media{rolesOn ? ' and registrations' : ''}. {rolesOn ? 'Records we must keep by law (such as payment receipts) are retained for the required period.' : 'Records we must keep by law are retained for the required period.'}</span></div>}
           <label className="field"><span className="field-label">Details (optional)</span><textarea className="textarea" rows={4} value={reqNote} onChange={(e) => setReqNote(e.target.value)} /></label>
         </div>
       </Modal>

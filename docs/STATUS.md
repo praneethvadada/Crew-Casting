@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 **Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally, including a shared-server mode for the owner's existing Hostinger VPS. Waiting on the server preparation, cloud accounts and GitHub secrets to go live.
 
@@ -9,6 +9,9 @@
 | Check | Result (2026-09-28) |
 |---|---|
 | End-to-end smoke test (`node infra/scripts/smoke.mjs`) | ✅ 77 / 77 checks pass on the dev stack (adds EXIF-stripping checks) (includes image rights, announcements, thread close, consent withdrawal). ✅ 81 / 81 on the preview stack (2026-09-29, fallback path without real video). |
+| Smoke test after talent categories (2026-12-22) | ✅ 101 / 101 on a clean seeded install (6 new category checks) |
+| Casting roles switch, off by default (2026-12-22) | ✅ typecheck clean; smoke **113 / 113** on a clean seeded install (12 new checks); 28 API checks; public site, studio and admin checked in the browser with the switch off, and member Home and admin Casting roles with it on |
+| Member number from the join moment, and notes about each user (2026-12-22) | ✅ typecheck clean; smoke **123 / 123** on a clean seeded install (10 new checks, 1 changed); 41 API checks; Users list, notes drawer, user page and member Home checked in the browser at desktop, 603px, 375px and 320px (no horizontal scroll) |
 | Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
 | "Sky blue" theme, red logo, member Home and Portfolio (2026-12-21) | ✅ typecheck clean; member number, member roles and the Portfolio page checked on the local stack (desktop and phone width); 3 new smoke checks pass. The full smoke test stops at "master profile complete" on the owner's local database (extra required Master Profile fields), so the 92-check run was not repeated. Not deployed yet. |
@@ -46,9 +49,9 @@
 Across the backend there is a hash-chained audit log per service, events over BullMQ, and background jobs (registration expiry sweep, payment reconcile, media processing).
 
 **Web:** React 19 + Vite.
-- **Public site:** landing, casting roles, role detail, legal pages, auth.
-- **Talent studio:** the enforced order is account → Master Profile → register as → requirements → role form + media → review → payment → active. Also included: casting profile, messages, payments/receipts, notifications, settings, media library.
-- **Admin panel:** dashboard, users, casting roles, form builder, **imagery & rights**, registrations and verification, payments and refunds, talent search, messages, media review, privacy & legal, audit log, settings.
+- **Public site:** landing, casting roles and role detail (only while **Casting roles and registrations** is switched on; it is **off by default**), legal pages, auth.
+- **Talent studio:** the enforced order is account → Master Profile (including the talent categories) → visible to casting. With **Casting roles and registrations** switched on (Admin → Settings, off by default) it continues register as → requirements → role form + media → review → payment → active. Also included: casting profile, messages, payments/receipts, notifications, settings, media library.
+- **Admin panel:** dashboard, users (a **More** menu on every row with internal notes about the person), talent categories, form builder, **imagery & rights**, talent search, casting roles, registrations and verification, payments and refunds (these three only while the casting roles switch is on), messages, media review, privacy & legal, audit log, settings.
 - **Roles and images:** each casting role has an admin-chosen icon. The website shows no photographs; the admin image library (rights records, expiry, licence documents) is kept for later use.
 
 The design system is **"Sky blue"** (2026-12-21, from the client's app screens; it replaced "Fresh green"): white cards on a light grey page, one sky blue for actions and active states (dark navy text on it), rounded cards, outline icons and Inter type. The red "C" logo is used in its original colours. Home is the member profile page (picture, official and credit name, location, member number, roles) and Portfolio holds image, video and reel uploads. There is no dark theme and no website photography. The official logo artwork is used unmodified. Rules: [10-frontend.md](10-frontend.md).
@@ -78,6 +81,8 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
 - [x] **Preview on the real domain over HTTPS (2026-12-02):** `canadacastingstudio.com` and `www` (GoDaddy DNS → VPS), host Nginx site `zz-ccs.conf` → `127.0.0.1:18090`, Let's Encrypt certificate (auto-renewing, expires 2027-03-02). The preview is still test data with mock payments and test email, so **keep real customers off it**. The admin is now `aneilcontractor@gmail.com`. See [11-deployment.md](11-deployment.md#preview-on-the-real-domain-https). The production plan (Cloudflare origin certificate, port 18080) is unchanged and still to do.
 - [x] **Monetization switch (off by default) and site passcode (2026-12-03).**
 - [ ] **Deploy to the preview** (monetization switch, site passcode, the "Sky blue" theme, the new logo and the member Home page): commit, push, `git pull` on the server, set `SITE_PASSCODE` in `.env.preview`, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
+- [ ] **Deploy the casting roles switch (2026-12-22):** same server steps as above. After the deploy the roles are **hidden** (an absent setting counts as off); hiring migrations 006 and 007 and account migration 003 apply when the services start. Turn roles back on in Admin → Settings → Casting roles and registrations if ever needed.
+- [ ] **Deploy member numbers and user notes (2026-12-22):** same server steps. Auth migration 003 and account migration 004 apply when the services start. Existing members' numbers change from 1, 2, 3 to join-moment numbers (derived from each profile's creation time); nothing else stored the old numbers.
 - [ ] **Eye check** of admin role editor, user detail, registration detail and settings with monetization off and on; legal documents still describe fees (with counsel).
 - [ ] **Move from the preview to production:** switch the domain from `zz-ccs.conf` → `:18090` to the production site file (`host-site.conf.template` → `:18080`, with the Cloudflare origin certificate or an equivalent), after the AWS, Stripe and email items below are done. Then run `preview.sh destroy`.
 - [ ] **Privacy Policy storage location:** the database is on the Hostinger VPS, outside Canada (D-28). Update the storage-location and cross-border wording in the legal documents before launch, with counsel.
@@ -101,8 +106,11 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
 
 ### P1 — needed soon after, or in parallel
 
-- [ ] **Member pages: decisions and the rest of the sketch (2026-12-21).** Built: new logo, top bar with tabs, M menu, Home profile page, Portfolio uploads. Placeholders only: Events, Post, Note, Group, My Credits, My Jobs, Auditions, My Network and the auditions/jobs search. **Writings (quotes, poems, articles) are not built and not planned**; the client asked for them, so the owner must decide first. The jobs search and any member network need decisions on D-23 (talent do not apply) and on privacy (only casting teams see a member today). Also still to do: let a member change the profile picture straight from Home (today the button opens the Master Profile), and decide what "Credit name" should be if it must differ from the stage name.
+- [ ] **Member pages: decisions and the rest of the sketch (2026-12-21).** Built: new logo, top bar with tabs, M menu, Home profile page, Portfolio uploads. Placeholders only: Events, Post, Note (the member's own notes; the administrators' notes about a member exist since 2026-12-22, see D-37), Group, My Credits, My Jobs, Auditions, My Network and the auditions/jobs search. **Writings (quotes, poems, articles) are not built and not planned**; the client asked for them, so the owner must decide first. The jobs search and any member network need decisions on D-23 (talent do not apply) and on privacy (only casting teams see a member today). Also still to do: let a member change the profile picture straight from Home (today the button opens the Master Profile), and decide what "Credit name" should be if it must differ from the stage name.
 
+- [ ] **Legal texts still describe role registrations** (Terms, Privacy Policy, Casting Visibility Consent v2026.2). While casting roles are hidden, counsel should revise them and a new version be published from Admin → Privacy & legal.
+- [ ] **Notes about users are personal data (counsel):** they are admin-only, can be deleted, are removed with the account and never appear in the audit log text, but they are not in a member's self-service export. Confirm with counsel how access requests should cover them, and mention internal notes in the Privacy Policy (D-37).
+- [ ] **Decide the member "Roles" row on Home** (Actor, Crew, your own role): it is a separate feature and was left visible when the casting roles were hidden.
 - [ ] **Legal review:** the Terms, Privacy Policy and Casting Visibility Consent were rewritten for a Canadian company (v2026.2: PIPEDA, Québec Law 25, CASL, provincial consumer protection, CAD/GST-HST, Stripe, Canadian data storage). Counsel must still review them and fill in the bracketed items: province of incorporation, registered address, Privacy Officer, refund policy, email provider, a French version for Québec, and whether provincial talent-agency rules restrict fees.
 - [x] **Photography:** no longer needed. The "Fresh green" theme shows no website photographs, and the stock placeholders were archived (migration 005).
 - [x] **Emails:** the transactional email layout uses the "Fresh green" palette (2026-12-09).
@@ -123,6 +131,7 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
 - [ ] **Privacy requests:**
   - automate deletion requests across all services (currently they are tracked and done manually);
   - extend the self-service data export beyond account-service data.
+- [ ] **Users list:** show and search by member number (admins cannot search by it today); search inside notes.
 - [ ] **SMS / push notifications.** A preference flag exists; there is no channel yet.
 - [x] **Form builder:**
   - drag-and-drop for fields, sections and steps (the up/down buttons remain for keyboard users);
@@ -135,7 +144,7 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
   - **CSV export** on Users, Registrations and Payments.
 - [ ] **Drag-and-drop on touch screens:** native HTML5 drag doesn't work on phones or tablets. The up/down buttons cover it there.
 - [ ] **Production portal:** a dedicated portal for productions. Casting professionals currently use a restricted part of the admin panel.
-- [ ] **Talent search:** a proper search index (Postgres full-text or OpenSearch) once talent counts reach tens of thousands. Filtering is currently done in memory after a batch profile fetch.
+- [ ] **Talent search:** a proper search index (Postgres full-text or OpenSearch) once talent counts reach tens of thousands. With casting roles off (the default) the filtering is done in SQL by the account service (`/internal/profiles/search`); with roles on it is done in memory after a batch profile fetch.
 - [ ] **Local video:** install `ffmpeg` for real HLS in development. The production images include it.
 - [ ] **Image size:** the service images share one production `node_modules` (~600 MB for media with ffmpeg). Trim it per service if disk or pull time becomes a problem.
 
@@ -143,11 +152,13 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
 
 | Decision | Options / notes |
 |---|---|
+| Member notes | The client's sketch has a **Note** entry in the member menu (a placeholder). The notes built on 2026-12-22 are the administrators' notes about a member. Decide whether members also get notes of their own (text only, same editor), and who may read them: only the member, casting teams, or other members (D-37). |
 | Writings, network and jobs search | Writings (quotes, poems, articles) were requested but never specified. The auditions/jobs search conflicts with D-23. A member network changes the privacy promise. All are placeholders until decided (D-34). |
 | Header logo lockup | Currently the mark and wordmark side by side, cut from the official logo. Confirm, or supply an official horizontal version. |
 | Refund policy | Full or partial; the time window. Admin can already issue both. |
 | Hosting location | **Decided 2026-09-28:** the owner's existing Hostinger VPS, in shared mode (D-27, D-28). Hostinger has no Canadian data centre, so the database is outside Canada; media and backups stay in AWS Montréal. Still to confirm: the Privacy Policy wording naming the VPS country (with counsel). A later move to a Canadian VPS needs no code changes. |
 | Domain cut-over | **Partly done 2026-12-02:** `canadacastingstudio.com` and `www` now point at the VPS (A record + CNAME in GoDaddy DNS, which stays the DNS host; the previous GoDaddy Website Builder site is replaced) and serve the **preview**. Still open: whether and when to launch production on it. DNS was not moved to Cloudflare. Check MX/TXT records before ever moving nameservers. Decide whether to launch on the main domain or a subdomain first. Before moving the nameservers to Cloudflare, check that every existing DNS record (especially **MX/TXT for email**) is copied, so email keeps working. |
+| Member number format | Built as year, month, day, **minute**, second, millisecond in UTC (D-37), with no hour. Confirm, or ask for the hour or a Canadian time zone. |
 | Data retention details | The Privacy Policy defaults are 30 days after a deletion request, six years for tax records and 30-day backups. Confirm them. |
 | Manual verification | Which roles require it. Currently only Stunt Performer. |
 | Real prices and validity | Seeded as examples (CAD, 13% HST). All are editable in admin. |

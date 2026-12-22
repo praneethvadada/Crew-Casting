@@ -48,6 +48,7 @@ export function projectColumns(data: FormData) {
     province: str(loc.province) ?? str(data.province),
     country: str(loc.country) ?? str(data.country),
     headshot_asset_id: typeof headshot === 'string' ? headshot : null,
+    talent_categories: Array.isArray(data.talent_categories) ? data.talent_categories.filter((x): x is string => typeof x === 'string') : [],
   };
 }
 
@@ -57,4 +58,20 @@ export async function validateProfile(
   const media = await mediaLookup(c, collectMediaIds(form, data), auth.userId);
   const result = validateSubmission(form, data, { mode, stepKey, media });
   return { ...result, completion: completion(form, result.clean) };
+}
+
+export interface CategoryConfig { mode: 'single' | 'multiple'; categories: { slug: string; label: string; enabled: boolean }[] }
+
+export async function categoryConfig(c: Clients): Promise<CategoryConfig> {
+  return c.hiring.get<CategoryConfig>('/internal/talent-categories');
+}
+
+/** The chosen categories must exist and be enabled (ones the member already had stay allowed), and respect single/multiple. */
+export function categoryProblem(cfg: CategoryConfig, chosen: string[], previous: string[]): string | null {
+  if (cfg.mode === 'single' && chosen.length > 1) return 'Choose only one category';
+  const allowed = new Set(cfg.categories.filter((x) => x.enabled).map((x) => x.slug));
+  for (const s of previous) allowed.add(s);
+  const known = new Set(cfg.categories.map((x) => x.slug));
+  if (chosen.some((s) => !known.has(s) || !allowed.has(s))) return 'That category is not available';
+  return null;
 }

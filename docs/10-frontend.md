@@ -48,7 +48,7 @@ apps/web/
 | Route | Page |
 |---|---|
 | `/` | Landing |
-| `/casting-roles` | Role catalogue |
+| `/casting-roles` | Role catalogue (only while casting roles are on; redirects home otherwise) |
 | `/casting-roles/:slug` | Role detail |
 | `/legal/:type` | Legal document |
 | `/login`, `/signup`, `/forgot-password`, `/reset-password` | Auth |
@@ -61,7 +61,7 @@ apps/web/
 | `/studio` | Home: an onboarding journey until the profile is complete, then the workspace (profile header, a "My studio" grid of link tiles, roles, messages, notifications) |
 | `/studio/verify-email` | Enter the OTP |
 | `/studio/profile`, `/studio/profile/complete` | Master Profile wizard, then its completion screen |
-| `/studio/register` | **Register as**: choose a role (behind the profile gate) |
+| `/studio/register` | **Register as**: choose a role (behind the profile gate). `/studio/register*`, `/studio/roles`, `/studio/registrations*` and `/studio/payments*` need casting roles on (`RolesOnly`), otherwise they redirect to `/studio` |
 | `/studio/register/:slug` | Role requirements and media list, then start |
 | `/studio/roles` | My casting roles (`/studio/registrations` redirects here) |
 | `/studio/registrations/:id` | Role form wizard → review → status |
@@ -81,18 +81,19 @@ apps/web/
 | Route | Page |
 |---|---|
 | `/admin` | Dashboard |
-| `/admin/users`, `/admin/users/:id` | Users |
-| `/admin/roles`, `/admin/roles/:id` | Casting roles: icon, pricing (when monetization is on), validity, requirements, form |
+| `/admin/users`, `/admin/users/:id` | Users: each row has a **More** menu (View profile, Notes). The user page has Overview, Master Profile, Role registrations, Media, Payments (the role tabs only while casting roles are on), **Notes** and History |
+| `/admin/roles`, `/admin/roles/:id` | (Casting roles on only.) Casting roles (Enabled / Disabled switch per role): icon, pricing (when monetization is on), validity, requirements, form |
 | `/admin/forms`, `/admin/forms/:id` | Form builder |
 | `/admin/imagery` | Imagery & rights: image library and rights records (kept for later; the current theme shows no photographs) |
-| `/admin/registrations`, `/admin/registrations/:id` | Registrations and verification |
-| `/admin/payments` | Payments, with a detail and refund drawer |
+| `/admin/registrations`, `/admin/registrations/:id` | Registrations and verification (casting roles on only) |
+| `/admin/payments` | Payments, with a detail and refund drawer (monetization and casting roles on only) |
 | `/admin/talent`, `/admin/talent/:userId` | Talent search and profiles |
 | `/admin/messages` | Messages (staff can close a conversation) |
 | `/admin/notifications` | Announcements to talent (all, by role, selected people), with history |
 | `/admin/media` | Media review |
 | `/admin/compliance` | Privacy & legal |
 | `/admin/audit` | Audit log |
+| `/admin/categories` | Talent categories: enable/disable, rename, add, reorder, single or multiple choice |
 | `/admin/settings` | Settings |
 
 - **Sidebar groups:** Overview · People · Casting setup · Operations · Governance.
@@ -176,6 +177,20 @@ Stylesheets:
 - `components/SiteGate.tsx` wraps the whole app: it asks `/site/status` and shows the passcode form while locked.
 - `lib/monetization.ts` (`useMonetization`) reads the public setting; it counts as off until loaded. Every amount and payment wording is conditional on it. `components/MonetizedOnly.tsx` redirects the payment routes, and `Status` relabels payment statuses while off. New screens that show money must use the hook.
 
+### Casting roles switch (2026-12-22)
+- `lib/features.ts` (`useCastingRoles`) reads `castingRolesEnabled` from the same public setting (query key `['public-settings']`); it counts as off until loaded, and it is **off by default**. `components/RolesOnly.tsx` redirects the role routes (public `/casting-roles*`, studio `register*`, `roles`, `registrations*`, admin `roles*`, `registrations*`) while it is off. `useMonetization` is also off while it is off.
+- Anything that names a casting role, a registration, a role fee or a renewal must be conditional on `useCastingRoles().on`. What takes the place while off: category chips (Home, casting profile, admin user page), "Talent by category" (admin dashboard), a Profile tab instead of Roles on phones, a landing page and sign-up panel about a profile found by category. Registration, expiry and payment notifications are filtered out of the member's list (`useNotifications`).
+- The member "Roles" row on Home (Actor, Crew, own role) is a separate feature and always shows.
+
+### More menu, card tables and notes (2026-12-22)
+- **`MoreMenu`** (`pages/admin/kit.tsx`): a "More" button with a drop-down, `items = [{ key, label, icon?, count?, danger?, onSelect }]`. The menu is drawn in a portal with `position: fixed`, so a table that scrolls sideways never clips it. It flips upward near the bottom of the window, supports arrow keys, Home, End and Escape (focus returns to the button), and at 720px and narrower opens as a bottom sheet with a backdrop and 56px rows. Use it for any list row that needs more than one extra action.
+- **Card tables:** `<table className="table cards">` with a `data-label` on each cell becomes a stack of cards at 720px and narrower (the header row is hidden, each cell shows its label, and the cell with class `cell-more` sits in the card's top-right corner). `table compact` trims cell padding for tables with many columns. The `cell-more` / `col-more` column is pinned to the right edge while a wide table scrolls. A person's email wraps inside a card instead of being cut off.
+- **Notes** (`pages/admin/UserNotes.tsx`): `NoteBody` (plain-text display of the blocks), `NoteEditor` (title and blocks, no images), `UserNotes` (list, add, edit, delete) and `NotesDrawer` (a `Drawer` that is full width on a phone and asks before discarding typed text). The same `UserNotes` list is the Notes tab on the user page. On a phone every control in the drawer is at least 44px tall, and at 320px the block header wraps instead of running off the card.
+
 ### Tab icon, SEO and sharing
 
 `index.html` carries the favicon (`/favicon.ico` plus PNG 32/48 and the 180px Apple icon), canonical link, Open Graph and Twitter tags (share image `/brand/og-image.png`, 1200x630), the web manifest and the theme colour. `robots.txt` blocks `/studio`, `/admin`, `/api`; `sitemap.xml` lists the public pages. All icons and the share image are produced by `node infra/scripts/brand-assets.cjs apps/web/public/brand` (`favicon.ico` is written to `apps/web/public/`). When the artwork changes, bump the `?v=` number in `index.html`, `site.webmanifest` and `Brand.tsx`. The canonical, share and sitemap URLs name `https://canadacastingstudio.com`; change them if the domain changes.
+
+### Password fields
+
+Use `PasswordInput` (not a bare `<input type="password">`) for every password or passcode box so members can show or hide what they typed with the eye button. `TextField` does this automatically when `type="password"`.

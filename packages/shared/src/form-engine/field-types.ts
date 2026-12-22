@@ -163,6 +163,11 @@ const builtIns: FieldTypeDefinition[] = [
   { type: 'checkbox', label: 'Checkboxes', group: 'selection', hasOptions: true, validate: multiChoice },
   { type: 'multi_select', label: 'Multi-select', group: 'selection', hasOptions: true, validate: multiChoice },
   {
+    // Options and single/multiple choice are managed by the admin (Settings → Talent categories), not on the field.
+    type: 'talent_category', label: 'Talent categories', group: 'selection',
+    validate: (v) => (Array.isArray(v) && v.length <= 20 && v.every((x) => isStr(x) && x.length <= 60) ? null : 'Choose a category'),
+  },
+  {
     type: 'yes_no', label: 'Yes / No', group: 'selection',
     isEmpty: (v) => typeof v !== 'boolean',
     validate: (v) => (typeof v === 'boolean' ? null : 'Choose yes or no'),

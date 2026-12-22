@@ -40,7 +40,7 @@ export function startConsumers(db: Db, bus: EventBus, log: Logger) {
       for (const c of e.consents) {
         await db.query('INSERT INTO consents (user_id, document_type, document_version, consent_type, ip) VALUES ($1,$2,$3,$4,$5)', [e.userId, c.documentType, c.documentVersion, c.consentType ?? 'explicit', e.ip ?? null]);
       }
-      await notify(e.userId, { type: 'welcome', title: 'Welcome to Canada Casting Studio', body: 'Start by building your Master Casting Profile — it is the foundation of every role you register for.', link: '/studio/profile', dedupeKey: `welcome:${e.userId}` });
+      await notify(e.userId, { type: 'welcome', title: 'Welcome to Canada Casting Studio', body: 'Start by building your Master Casting Profile — it is how casting professionals get to know you and find you.', link: '/studio/profile', dedupeKey: `welcome:${e.userId}` });
     }),
     EmailVerified: async (e) => { await db.query('UPDATE profiles SET email_verified = true WHERE user_id = $1', [e.userId]); },
     EmailRequested: async (e) => sendTemplate(log, e.to, e.template, e.data),

@@ -144,7 +144,7 @@
 .facts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
 .label-sm { font-size: 14px; font-weight: 500; color: var(--ink-3); }
 .val-lg { font-size: 24px; font-weight: 700; line-height: 1.25; margin-top: 2px; overflow-wrap: anywhere; }
-.val-md { font-size: 19px; font-weight: 500; margin-top: 2px; }
+.val-md { font-size: 19px; font-weight: 500; margin-top: 2px; overflow-wrap: anywhere; }
 .tag-soft { display: inline-flex; font-size: 14px; font-weight: 500; color: var(--ink-2); background: var(--soft-grey); border-radius: 999px; padding: 1px 12px; }
 .member-roles { border-top: 1px solid var(--line); padding-top: 18px; }
 .role-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }

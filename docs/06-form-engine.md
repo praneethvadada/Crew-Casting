@@ -31,7 +31,7 @@ Form (kind: master_profile | role_registration | custom)
 |---|---|
 | Text | `short_text`, `long_text`, `rich_text` (WYSIWYG editor; stored as a safe markdown subset, see below) |
 | Number | `number` (integer), `decimal`, `currency`, `height` (cm, 50–250) |
-| Selection | `dropdown`, `radio` (single choice), `checkbox`, `multi_select` (multiple), `yes_no` |
+| Selection | `dropdown`, `radio` (single choice), `checkbox`, `multi_select` (multiple), `yes_no`, `talent_category` (value is a list of category slugs; the options and single/multiple rule come from Admin → Talent categories, not from the field) |
 | Date/time | `date`, `time` (HH:MM), `datetime`, `date_range` |
 | Contact | `email`, `phone`, `address` (line1, city, province, postalCode, country) |
 | Media | `image`, `images`, `video`, `videos`, `pdf`, `pdfs`, `document`, `documents`, `media` (mixed) |
@@ -164,3 +164,7 @@ The web editor (`apps/web/src/forms/RichTextEditor.tsx`) is WYSIWYG: a toolbar o
 | Role registration (`role_registration`, attached to a role via `roles.form_id`) | `/studio/registrations/:id` wizard | hiring-service (`$role` context) | `ccs_hiring.registrations.data` |
 
 The role's public **requirements page** (`GET /hiring/roles/:slug/requirements`) lists the media fields of the role form, so talent know what to prepare before starting.
+
+### Talent category field
+
+`talent_category` stores `string[]` (always a list, even in single mode). The Master Profile seed includes it as the required question "Categories" in the "Your category" section of step 1. Existing installs get it once at hiring-service start-up (`ensureTalentCategoryField`): it is published as a new Master Profile version, guarded by the setting `migration.talentCategoryField` so it is not added back if an admin later removes it. If the form has an unpublished draft at that moment, it is skipped (logged) and retried on the next start. The account service checks the slugs on save and copies them to `profiles.talent_categories` for search. Because the question is required, members who joined earlier see their Master Profile below 100% until they choose a category.

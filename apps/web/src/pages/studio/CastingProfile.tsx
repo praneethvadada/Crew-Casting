@@ -11,7 +11,7 @@ import { useDocumentTitle } from '../../lib/hooks';
 import type { Asset } from '../../lib/upload';
 
 export interface CastingProfileData {
-  profile: { userId: string; name: string; age: number | null; gender: string | null; city: string | null; province: string | null; headshotAssetId: string | null; email?: string; phone?: string; data: Record<string, unknown>; answers: Answer[] };
+  profile: { userId: string; name: string; age: number | null; gender: string | null; city: string | null; province: string | null; headshotAssetId: string | null; talentCategoryLabels?: string[]; email?: string; phone?: string; data: Record<string, unknown>; answers: Answer[] };
   roles: { registrationId: string; roleName: string; roleSlug: string; status: string; expiresAt: string | null; answers: Answer[] }[];
   media: (Asset & { fieldKey?: string })[];
   audience: 'owner' | 'admin' | 'casting';
@@ -37,7 +37,7 @@ export function CastingPortfolio({ data, banner }: { data: CastingProfileData; b
   const unions = ans('union_status')?.display;
   const bio = ans('bio')?.display;
   const credits = ans('credits')?.display;
-  const other = profile.answers.filter((a) => !MEDIA.has(a.type) && !['first_name', 'last_name', 'stage_name', 'bio', 'credits', 'languages', 'special_skills', 'union_status', 'location', 'gender', ...SPEC_KEYS].includes(a.key));
+  const other = profile.answers.filter((a) => !MEDIA.has(a.type) && !['first_name', 'last_name', 'stage_name', 'bio', 'credits', 'languages', 'special_skills', 'union_status', 'location', 'gender', ...(roles.length ? [] : ['talent_categories']), ...SPEC_KEYS].includes(a.key));
   const activeRoles = roles.filter((r) => ['active', 'expiring_soon'].includes(r.status));
 
   return (
@@ -50,7 +50,7 @@ export function CastingPortfolio({ data, banner }: { data: CastingProfileData; b
         <div className="info">
           <span className="eyebrow">Canada Casting Studio talent</span>
           <h1 className="name">{profile.name}</h1>
-          <div className="credits-line">{(activeRoles.length ? activeRoles : roles).map((r) => <span key={r.registrationId}>{r.roleName}</span>)}{!roles.length && <span style={{ color: 'var(--ink-3)' }}>No active casting registrations</span>}</div>
+          <div className="credits-line">{roles.length ? (activeRoles.length ? activeRoles : roles).map((r) => <span key={r.registrationId}>{r.roleName}</span>) : (profile.talentCategoryLabels ?? []).map((c) => <span key={c}>{c}</span>)}{!roles.length && !(profile.talentCategoryLabels ?? []).length && <span style={{ color: 'var(--ink-3)' }}>No category chosen yet</span>}</div>
           <div className="row gap-24 wrap" style={{ color: 'var(--ink-2)', fontSize: 18 }}>
             {profile.city && <span className="row gap-8"><Icon name="pin" size={18} />{profile.city}{profile.province ? `, ${profile.province}` : ''}</span>}
             {profile.age != null && <span>Age {profile.age}</span>}

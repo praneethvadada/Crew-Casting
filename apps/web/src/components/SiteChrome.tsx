@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { isStaff, useAuth } from '../lib/auth';
+import { useCastingRoles } from '../lib/features';
 import { Lockup, Logo } from './Brand';
 import { Icon } from './Icon';
 
 export function SiteHeader() {
   const { user } = useAuth();
+  const { on: rolesOn } = useCastingRoles();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
@@ -16,7 +18,7 @@ export function SiteHeader() {
         <div className="container inner">
           <Lockup height={60} />
           <nav className="site-nav" aria-label="Main">
-            <NavLink to="/casting-roles" className="nav">Casting roles</NavLink>
+            {rolesOn && <NavLink to="/casting-roles" className="nav">Casting roles</NavLink>}
             <a href="/#process" className="nav">How it works</a>
             {home ? (
               <Link to={home} className="btn btn-primary btn-sm hide-nav">{isStaff(user) ? 'Operations' : 'My studio'}</Link>
@@ -37,7 +39,7 @@ export function SiteHeader() {
             <button className="btn btn-ghost btn-icon" onClick={() => setOpen(false)} aria-label="Close menu"><Icon name="close" size={24} /></button>
           </div>
           <nav>
-            <Link to="/casting-roles">Casting roles <Icon name="chevron" size={20} /></Link>
+            {rolesOn && <Link to="/casting-roles">Casting roles <Icon name="chevron" size={20} /></Link>}
             <a href="/#process" onClick={() => setOpen(false)}>How it works <Icon name="chevron" size={20} /></a>
             {home ? <Link to={home}>{isStaff(user) ? 'Operations' : 'My studio'} <Icon name="chevron" size={20} /></Link> : <Link to="/login">Sign in <Icon name="chevron" size={20} /></Link>}
           </nav>
@@ -49,6 +51,7 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const { on: rolesOn } = useCastingRoles();
   return (
     <footer className="site-footer">
       <div className="container">
@@ -61,7 +64,7 @@ export function SiteFooter() {
             <h4>Talent</h4>
             <ul>
               <li><Link to="/signup">Create a profile</Link></li>
-              <li><Link to="/casting-roles">Casting roles</Link></li>
+              {rolesOn && <li><Link to="/casting-roles">Casting roles</Link></li>}
               <li><Link to="/login">Sign in</Link></li>
             </ul>
           </nav>

@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/format';
 import { useAsset, useNotifications, useProfile, useThreads } from '../../lib/queries';
+import { useCastingRoles } from '../../lib/features';
 import { useMonetization } from '../../lib/monetization';
 
 /** Top tab row (desktop): Home, Portfolio and the three upload shortcuts. */
@@ -17,10 +18,11 @@ const TABS = [
   { to: '/studio/media?add=reel', label: 'Upload reels', icon: 'reel', add: 'reel' },
 ];
 /** Bottom tab bar (phones). */
-const NAV = [
+const NAV: { to: string; label: string; short?: string; icon: string; end?: boolean; needsProfile?: boolean; roles?: boolean }[] = [
   { to: '/studio', label: 'Home', icon: 'home', end: true },
   { to: '/studio/media', label: 'Portfolio', icon: 'folder', end: true },
-  { to: '/studio/roles', label: 'My casting roles', short: 'Roles', icon: 'layers', needsProfile: true },
+  { to: '/studio/roles', label: 'My casting roles', short: 'Roles', icon: 'layers', needsProfile: true, roles: true },
+  { to: '/studio/profile', label: 'Master Profile', short: 'Profile', icon: 'idBadge', roles: false },
   { to: '/studio/messages', label: 'Messages', icon: 'mail' },
 ];
 /** Member menu items that are planned but not built yet. Writings is only listed so the client can decide on it. */
@@ -34,6 +36,7 @@ const SOON = [
 
 export default function StudioLayout() {
   const { on: paid } = useMonetization();
+  const { on: rolesOn } = useCastingRoles();
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
@@ -81,7 +84,7 @@ export default function StudioLayout() {
                 <div style={{ padding: '12px 14px' }}><div className="title">{name}</div><div className="muted xsmall">{user?.email}</div></div>
                 <hr />
                 <Link to="/studio/profile" role="menuitem"><Icon name="user" size={18} /> My Master Profile</Link>
-                <Link to="/studio/roles" role="menuitem"><Icon name="layers" size={18} /> My casting roles</Link>
+                {rolesOn && <Link to="/studio/roles" role="menuitem"><Icon name="layers" size={18} /> My casting roles</Link>}
                 <Link to="/studio/messages" role="menuitem"><Icon name="mail" size={18} /> Messages{unreadMsgs > 0 && <span className="badge-dot" style={{ marginLeft: 'auto' }}>{unreadMsgs}</span>}</Link>
                 <Link to="/studio/casting-profile" role="menuitem"><Icon name="eye" size={18} /> Preview my casting profile</Link>
                 {paid && <Link to="/studio/payments" role="menuitem"><Icon name="receipt" size={18} /> Payments & receipts</Link>}
@@ -108,13 +111,13 @@ export default function StudioLayout() {
       </header>
       {user && !user.emailVerified && !loc.pathname.endsWith('verify-email') && (
         <div className="banner" role="status">
-          <span className="row gap-12"><Icon name="mail" size={20} /> Please verify your email address — it’s required before {paid ? 'any payment' : 'a registration can be activated'}.</span>
+          <span className="row gap-12"><Icon name="mail" size={20} /> Please verify your email address — {rolesOn ? <>it’s required before {paid ? 'any payment' : 'a registration can be activated'}.</> : <>so we can reach you and keep your account secure.</>}</span>
           <Link to="/studio/verify-email" className="btn btn-dark btn-xs">Verify email</Link>
         </div>
       )}
       <main className="studio-main"><Outlet /></main>
       <nav className="tabbar" aria-label="Studio">
-        {NAV.map((n) => (
+        {NAV.filter((n) => n.roles === undefined || n.roles === rolesOn).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}>
             <Icon name={n.icon} size={24} />{n.short ?? n.label}
             {n.to.endsWith('messages') && unreadMsgs > 0 && <span className="badge-dot">{unreadMsgs}</span>}

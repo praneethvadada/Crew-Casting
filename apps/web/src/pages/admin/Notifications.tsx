@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useCastingRoles } from '../../lib/features';
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Confirm, ErrorNote, Spinner, useToast } from '../../components/ui';
@@ -12,6 +13,7 @@ interface Person { id: string; firstName: string; lastName: string; email: strin
 /** Admin announcements: in-app notification (and optional email) to all talent, a role's active talent, or chosen people. */
 export default function Notifications() {
   const toast = useToast();
+  const { on: rolesOn } = useCastingRoles();
   const [audience, setAudience] = useState<Audience>('all');
   const [roleId, setRoleId] = useState('');
   const [people, setPeople] = useState<Person[]>([]);
@@ -24,7 +26,7 @@ export default function Notifications() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const roles = useQuery({ queryKey: ['a-roles'], queryFn: () => get<{ roles: any[] }>('/hiring/admin/roles') });
+  const roles = useQuery({ queryKey: ['a-roles'], enabled: rolesOn, queryFn: () => get<{ roles: any[] }>('/hiring/admin/roles') });
   const roleAudience = useQuery({
     queryKey: ['a-audience', roleId], enabled: audience === 'role' && !!roleId,
     queryFn: () => get<{ userIds: string[] }>(`/hiring/admin/audiences/role/${roleId}`),
@@ -63,7 +65,7 @@ export default function Notifications() {
             <div className="field">
               <span className="field-label">Who receives it</span>
               <div className="segmented" role="radiogroup">
-                {([['all', 'All talent'], ['role', 'By casting role'], ['people', 'Selected people']] as [Audience, string][]).map(([k, l]) => (
+                {([['all', 'All talent'], ['role', 'By casting role'], ['people', 'Selected people']] as [Audience, string][]).filter(([k]) => rolesOn || k !== 'role').map(([k, l]) => (
                   <button key={k} type="button" className={audience === k ? 'on' : ''} onClick={() => setAudience(k)}>{l}</button>
                 ))}
               </div>
@@ -106,7 +108,7 @@ export default function Notifications() {
             )}
             <Field label="Title"><input className="input" maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Renewal reminder: update your portfolio" /></Field>
             <Field label="Message"><textarea className="textarea" rows={5} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
-            <Field label="Link (optional)" hint="A page in the Studio, e.g. /studio/roles"><input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="/studio/…" /></Field>
+            <Field label="Link (optional)" hint="A page in the Studio, e.g. /studio/profile"><input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="/studio/…" /></Field>
             <label className="switch"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /><span className="track" /> Also send by email</label>
             <div className="row gap-12 wrap">
               <button className="btn btn-primary" disabled={!ready || busy} onClick={() => setConfirm(true)}><Icon name="send" size={16} /> Send announcement</button>

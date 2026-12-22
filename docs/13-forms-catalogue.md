@@ -2,7 +2,7 @@
 
 Generated 2026-12-21 from the seeded form definitions (`services/hiring-service/src/seed-data.ts`). Admins can change every form in Admin → Form builder, so the live site may differ.
 
-**Order a member follows:** sign up → Master Profile (one form, must reach 100%) → choose a casting role → that role's registration form (with its media) → review → activation.
+**Order a member follows:** sign up → Master Profile (one form, must reach 100%, includes the talent categories) → visible to casting. Only while **Admin → Settings → Casting roles and registrations** is switched on (it is **off by default**) does it continue: choose a casting role → that role's registration form (with its media) → review → activation. The role forms below stay in the system but are not offered to members while it is off.
 
 ---
 
@@ -29,6 +29,12 @@ Information that belongs to the person and is reused across every role registrat
 | Date of birth | Date | Yes | Used to calculate your age range. Your birth date itself is never shown to casting.. Visibility: private. Minimum age 18 |
 | Gender | Dropdown | Yes | Options: Female, Male, Non-binary, Prefer to self-describe, Prefer not to say |
 | How do you describe your gender? | Short text | No | Shown only when an earlier answer applies |
+
+*Your category*
+
+| Question | Type | Required | Notes |
+|---|---|---|---|
+| Categories | Talent categories | Yes | Choose the categories that describe your work. Options (Principals, Background, Kids, Stunts, Voice-Over, Special Skills, Models, Animal Wrangler, Infants) and single/multiple choice are set by the admin in Talent categories. |
 
 *Contact*
 

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError, audit, badRequest, clientIp, conflict, formatValidity, notFound, parse, quote, requireAdmin, type Db, type EventBus } from '@ccs/shared';
-import { isMonetized } from './admin.js';
+import { isMonetized, isRolesEnabled } from './admin.js';
 import { j, publishedSnapshot, slugKey } from './forms-repo.js';
 import { assertUsableImage, syncImageUrls } from './images.js';
 
@@ -88,6 +88,7 @@ const COLS: Record<string, [string, boolean?]> = {
 export function registerRoleRoutes(app: FastifyInstance, db: Db, bus: EventBus) {
   // ── Public ────────────────────────────────────────────────────────────────
   app.get('/roles', async (req) => {
+    if (!(await isRolesEnabled(db))) return { roles: [] };
     const rows = (await db.query(`SELECT * FROM roles WHERE status = 'published' AND visibility = 'public' ORDER BY sort_order, name`)).rows;
     let mine: Record<string, any> = {};
     if (req.auth) {
@@ -99,6 +100,7 @@ export function registerRoleRoutes(app: FastifyInstance, db: Db, bus: EventBus) 
   });
 
   app.get('/roles/:slug', async (req) => {
+    if (!(await isRolesEnabled(db))) throw notFound('Casting role');
     const { slug } = req.params as { slug: string };
     const r = (await db.query(`SELECT * FROM roles WHERE slug = $1 AND status = 'published'`, [slug])).rows[0];
     if (!r) throw notFound('Casting role');
@@ -110,6 +112,7 @@ export function registerRoleRoutes(app: FastifyInstance, db: Db, bus: EventBus) 
 
   /** What a role asks for: its published form outline including media requirements. */
   app.get('/roles/:slug/requirements', async (req) => {
+    if (!(await isRolesEnabled(db))) throw notFound('Casting role');
     const { slug } = req.params as { slug: string };
     const r = (await db.query(`SELECT * FROM roles WHERE slug = $1 AND status = 'published'`, [slug])).rows[0];
     if (!r) throw notFound('Casting role');

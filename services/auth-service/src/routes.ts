@@ -39,6 +39,55 @@ function publicUser(u: any) {
   };
 }
 
+/** What the administrators' lists show: the user plus how many internal notes exist about them. */
+const NOTE_COUNT_SQL = '(SELECT count(*)::int FROM user_notes n WHERE n.user_id = users.id) AS note_count';
+const adminUser = (u: any) => ({ ...publicUser(u), noteCount: u.note_count ?? 0 });
+
+// ── Internal notes about a user ─────────────────────────────────────────────
+// Written by administrators, never shown to the user. Text only: a title and a body made of
+// blocks (heading, subheading, paragraph, bulleted list, numbered list). No images or files.
+const NOTE_BLOCK_TYPES = ['heading', 'subheading', 'paragraph', 'bullets', 'numbered'] as const;
+type NoteBlock = { type: (typeof NOTE_BLOCK_TYPES)[number]; text: string };
+const MAX_NOTE_BYTES = 60_000;
+
+const noteInput = z.object({
+  title: z.string().trim().min(1, 'Give the note a title').max(140, 'The title can have 140 characters at most'),
+  body: z.array(z.object({ type: z.enum(NOTE_BLOCK_TYPES), text: z.string().max(8000, 'A block can have 8,000 characters at most') }))
+    .max(100, 'A note can have 100 blocks at most').default([]),
+});
+
+/** Tidy what was typed: headings are one line, list items one per line (pasted bullets and numbers removed), empty blocks dropped. */
+export function cleanNoteBlocks(blocks: NoteBlock[]): NoteBlock[] {
+  const out: NoteBlock[] = [];
+  for (const b of blocks) {
+    let text: string;
+    if (b.type === 'heading' || b.type === 'subheading') text = b.text.replace(/\s+/g, ' ').trim();
+    else if (b.type === 'paragraph') text = b.text.replace(/\r\n?/g, '\n').trim();
+    else text = b.text.split(/\r?\n/).map((l) => l.trim().replace(/^([-*•–]|\d+[.)])\s+/, '').trim()).filter(Boolean).join('\n');
+    if (text) out.push({ type: b.type, text });
+  }
+  return out;
+}
+
+const NOTE_SELECT = `SELECT n.id, n.user_id, n.title, n.body, n.created_at, n.updated_at, n.created_by, n.updated_by, (n.updated_at > n.created_at) AS edited,
+    nullif(trim(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')), '') AS created_by_name,
+    nullif(trim(coalesce(e.first_name, '') || ' ' || coalesce(e.last_name, '')), '') AS updated_by_name
+  FROM user_notes n LEFT JOIN users c ON c.id = n.created_by LEFT JOIN users e ON e.id = n.updated_by`;
+
+function noteDto(n: any) {
+  return {
+    id: n.id,
+    userId: n.user_id,
+    title: n.title,
+    body: n.body as NoteBlock[],
+    createdAt: n.created_at,
+    updatedAt: n.updated_at,
+    edited: Boolean(n.edited),
+    createdBy: n.created_by ? { id: n.created_by, name: n.created_by_name ?? 'A staff member' } : null,
+    updatedBy: n.updated_by ? { id: n.updated_by, name: n.updated_by_name ?? 'A staff member' } : null,
+  };
+}
+
 export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }: Deps) {
   const setRefreshCookie = (reply: FastifyReply, token: string, expires: Date) =>
     reply.setCookie(REFRESH_COOKIE, token, {
@@ -306,18 +355,77 @@ export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = (await db.query(`SELECT count(*)::int AS n FROM users ${w}`, params)).rows[0].n;
     params.push(pageSize, offset);
-    const rows = (await db.query(`SELECT ${USER_COLS} FROM users ${w} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params)).rows;
-    return { items: rows.map(publicUser), total, page, pageSize };
+    const rows = (await db.query(`SELECT ${USER_COLS}, ${NOTE_COUNT_SQL} FROM users ${w} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params)).rows;
+    return { items: rows.map(adminUser), total, page, pageSize };
   });
 
   app.get('/admin/users/:id', async (req) => {
     const admin = requireAdmin(req);
     const { id } = req.params as { id: string };
-    const u = (await db.query(`SELECT ${USER_COLS} FROM users WHERE id = $1`, [id])).rows[0];
+    const u = (await db.query(`SELECT ${USER_COLS}, ${NOTE_COUNT_SQL} FROM users WHERE id = $1`, [id])).rows[0];
     if (!u) throw notFound('User');
     await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.user_viewed', entityType: 'user', entityId: id, subjectUserId: id, ip: clientIp(req), requestId: req.id });
     const history = (await db.query(`SELECT occurred_at, action, ip, meta FROM audit_logs WHERE subject_user_id = $1 ORDER BY id DESC LIMIT 50`, [id])).rows;
-    return { user: publicUser(u), history };
+    return { user: adminUser(u), history };
+  });
+
+  // ── Internal notes about a user (administrators only; the user never sees them) ──
+  // The audit log records who read, wrote, changed or deleted a note, never what it says:
+  // the log cannot be edited, and a note about a person has to be erasable.
+  const noteParams = z.object({ id: z.string().uuid(), noteId: z.string().uuid().optional() });
+  const userExists = async (id: string) => { if (!(await db.query('SELECT 1 FROM users WHERE id = $1', [id])).rowCount) throw notFound('User'); };
+  function noteBody(input: z.infer<typeof noteInput>) {
+    const body = cleanNoteBlocks(input.body);
+    if (JSON.stringify(body).length > MAX_NOTE_BYTES) throw badRequest('This note is too long. Split it into two notes.');
+    return body;
+  }
+
+  app.get('/admin/users/:id/notes', async (req) => {
+    const admin = requireAdmin(req);
+    const { id } = parse(noteParams, req.params);
+    await userExists(id);
+    const rows = (await db.query(`${NOTE_SELECT} WHERE n.user_id = $1 ORDER BY n.created_at DESC, n.id`, [id])).rows;
+    await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.notes_viewed', entityType: 'user', entityId: id, subjectUserId: id, ip: clientIp(req), requestId: req.id, meta: { count: rows.length } });
+    return { notes: rows.map(noteDto) };
+  });
+
+  app.post('/admin/users/:id/notes', async (req, reply) => {
+    const admin = requireAdmin(req);
+    const { id } = parse(noteParams, req.params);
+    const input = parse(noteInput, req.body);
+    const body = noteBody(input);
+    await userExists(id);
+    const created = (await db.query(
+      `INSERT INTO user_notes (user_id, title, body, created_by, updated_by) VALUES ($1, $2, $3::jsonb, $4, $4) RETURNING id`,
+      [id, input.title, JSON.stringify(body), admin.userId],
+    )).rows[0];
+    await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.note_created', entityType: 'user_note', entityId: created.id, subjectUserId: id, ip: clientIp(req), requestId: req.id });
+    return reply.status(201).send({ note: noteDto((await db.query(`${NOTE_SELECT} WHERE n.id = $1`, [created.id])).rows[0]) });
+  });
+
+  app.put('/admin/users/:id/notes/:noteId', async (req) => {
+    const admin = requireAdmin(req);
+    const { id, noteId } = parse(noteParams, req.params);
+    if (!noteId) throw notFound('Note');
+    const input = parse(noteInput, req.body);
+    const body = noteBody(input);
+    const updated = await db.query(
+      `UPDATE user_notes SET title = $3, body = $4::jsonb, updated_by = $5, updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING id`,
+      [noteId, id, input.title, JSON.stringify(body), admin.userId],
+    );
+    if (!updated.rowCount) throw notFound('Note');
+    await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.note_updated', entityType: 'user_note', entityId: noteId, subjectUserId: id, ip: clientIp(req), requestId: req.id });
+    return { note: noteDto((await db.query(`${NOTE_SELECT} WHERE n.id = $1`, [noteId])).rows[0]) };
+  });
+
+  app.delete('/admin/users/:id/notes/:noteId', async (req) => {
+    const admin = requireAdmin(req);
+    const { id, noteId } = parse(noteParams, req.params);
+    if (!noteId) throw notFound('Note');
+    const removed = await db.query('DELETE FROM user_notes WHERE id = $1 AND user_id = $2', [noteId, id]);
+    if (!removed.rowCount) throw notFound('Note');
+    await audit(db, { actorId: admin.userId, actorRole: admin.role, action: 'admin.note_deleted', entityType: 'user_note', entityId: noteId, subjectUserId: id, ip: clientIp(req), requestId: req.id });
+    return { ok: true };
   });
 
   app.patch('/admin/users/:id', async (req) => {

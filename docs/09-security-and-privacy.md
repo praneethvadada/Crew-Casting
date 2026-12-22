@@ -50,6 +50,7 @@
   - logins, failures, logouts, password resets, token reuse;
   - staff creation, user status and role changes;
   - admin views of profiles and registrations;
+  - notes about users: `admin.notes_viewed`, `admin.note_created`, `admin.note_updated`, `admin.note_deleted` (who and when, never the text);
   - verification decisions and manual status changes;
   - form, role and legal-document publishing;
   - settings changes, refunds, media moderation and deletion;
@@ -64,15 +65,20 @@
   - Consents record the document type, version, time and IP, and can be withdrawn.
   - Publishing a new legal version retires the old one, and new signups must accept the new version.
 - **Data minimisation for casting:**
-  - Casting professionals only see talent with an active registration.
+  - Casting professionals only see talent whose Master Profile is complete and whose Casting Visibility Consent is in effect. While casting roles are switched on (they are off by default, D-36) the talent also needs an active registration.
   - Of that talent, they see only `public` fields and approved `public` media.
   - Email, phone and `private` or `restricted` answers are never sent to them (`projectForViewer`, `/internal/profiles/batch?viewer=casting`, media `allowedFor`).
 - **Consent withdrawal:**
   - Talent can withdraw any consent in Settings.
-  - Withdrawing the **Casting Visibility Consent** hides them from casting professionals (search and profiles) until they accept it again. Their registrations and data are kept.
+  - Withdrawing the **Casting Visibility Consent** hides them from casting professionals (search and profiles) until they accept it again. Their profile, any registrations and data are kept.
   - Admins still see them, marked "Hidden from casting".
   - Withdrawing Terms or Privacy puts the document back in the "accept to continue" state; the confirmation points to a deletion request instead.
 - **Data classification:** `public`, `private` and `restricted` apply both to form fields and to media (separate S3 prefixes). Images are stripped of EXIF/GPS on processing.
+- **Internal notes about users (2026-12-22, D-37):**
+  - Administrators can write text notes about a user (Users → More → Notes, or the Notes tab on the user page). They are personal data about that person, so they are admin-only (`requireAdmin` in the auth service and the gateway's `/admin/*` rule), never returned to the user, and not part of their data export.
+  - Notes are text only. The server accepts five block types and nothing else, and the web app shows them as plain text, so pasted HTML or script is never interpreted.
+  - The audit log records who opened, created, edited or deleted a note and when, **never the title or text**: the log is append-only, and a note must be erasable. Deleting a note, or the account, removes it for good.
+  - *Gap:* an access request from a member is answered by an administrator by hand. Notes live in the auth database and are not in `GET /accounts/me/data-export`. Counsel should confirm how to handle them.
 - **Individual rights:**
   - Talent file access, export, correction or deletion requests at `/studio/settings`. Each gets a 30-day due date.
   - Admins work the queue at `/admin/compliance`.

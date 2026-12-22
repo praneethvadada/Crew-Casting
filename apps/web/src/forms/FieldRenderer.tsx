@@ -2,6 +2,8 @@ import { getFieldType, type FormField } from '@ccs/shared/form-engine';
 import { RichTextEditor } from './RichTextEditor';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { get } from '../lib/api';
 import { Icon } from '../components/Icon';
 import { MediaField, type UploadContext } from './MediaField';
 
@@ -36,6 +38,23 @@ function Choices({ field, value, onChange, multiple }: { field: FormField; value
         );
       })}
     </div>
+  );
+}
+
+/** Talent categories: the list and single/multiple rule come from Admin → Talent categories. */
+function TalentCategories({ field, value, onChange }: { field: FormField; value: unknown; onChange: (v: unknown) => void }) {
+  const { data, isLoading, error } = useQuery({ queryKey: ['talent-categories'], queryFn: () => get<{ mode: 'single' | 'multiple'; categories: { slug: string; label: string }[] }>('/hiring/talent-categories') });
+  if (isLoading) return <p className="muted">Loading categories…</p>;
+  if (error || !data) return <p className="field-error">Categories could not be loaded. Please refresh.</p>;
+  const chosen = Array.isArray(value) ? (value as string[]) : [];
+  const shown = data.categories;
+  const multiple = data.mode === 'multiple';
+  const f: FormField = { ...field, options: shown.map((c) => ({ value: c.slug, label: c.label })) };
+  return (
+    <>
+      <Choices field={f} multiple={multiple} value={multiple ? chosen : chosen[0] ?? null} onChange={(v) => onChange(multiple ? v : v ? [v] : [])} />
+      <span className="field-help">{multiple ? 'Choose all that apply.' : 'Choose one.'}</span>
+    </>
   );
 }
 
@@ -115,6 +134,7 @@ function Control({ field, value, onChange, upload, disabled }: FieldProps) {
           {(field.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       );
+    case 'talent_category': return <TalentCategories field={field} value={value} onChange={onChange} />;
     case 'radio': return <Choices field={field} value={value} onChange={onChange} multiple={false} />;
     case 'checkbox': case 'multi_select': return <Choices field={field} value={value} onChange={onChange} multiple />;
     case 'yes_no':
@@ -184,7 +204,7 @@ export function FieldRenderer(p: FieldProps) {
       ? <div className="display-block heading">{field.label}</div>
       : <div className="display-block callout info"><Icon name="info" /><div className="stack gap-4"><strong>{field.label}</strong>{field.description && <span className="small">{field.description}</span>}</div></div>;
   }
-  const isGroup = ['radio', 'checkbox', 'multi_select', 'yes_no', 'consent', 'signature', 'rating', 'address', 'location', 'date_range'].includes(field.type) || !!def?.media;
+  const isGroup = ['radio', 'checkbox', 'multi_select', 'talent_category', 'yes_no', 'consent', 'signature', 'rating', 'address', 'location', 'date_range'].includes(field.type) || !!def?.media;
   const Label = isGroup ? 'div' : 'label';
   return (
     <div className={`field w-${field.width ?? 'full'} ${error ? 'invalid' : ''}`} data-field={field.key}>

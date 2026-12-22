@@ -7,6 +7,7 @@ import { Confirm, Empty, PageLoading, Status, useToast } from '../../components/
 import { del, get } from '../../lib/api';
 import { bytes } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
+import { useCastingRoles } from '../../lib/features';
 import { uploadFile, type Asset } from '../../lib/upload';
 
 /** A reel is a short video the member marks as a reel; it is stored as a video with this label prefix. */
@@ -23,6 +24,7 @@ const KINDS: { kind: Kind; title: string; text: string; icon: string; accept: st
 const FILTERS = [['', 'All'], ['image', 'Images'], ['video', 'Videos'], ['reel', 'Reels'], ['document', 'Documents']] as const;
 
 export default function Media() {
+  const { on: rolesOn } = useCastingRoles();
   useDocumentTitle('Portfolio');
   const [params, setParams] = useSearchParams();
   const add = params.get('add') as Kind | null;
@@ -120,7 +122,7 @@ export default function Media() {
       )}
       <Lightbox asset={preview} onClose={() => setPreview(null)} />
       <Confirm open={!!remove} title="Delete this file?" danger confirmLabel="Delete" onClose={() => setRemove(null)}
-        body="It will be removed from your profile and any registration that uses it. This cannot be undone."
+        body={rolesOn ? 'It will be removed from your profile and any registration that uses it. This cannot be undone.' : 'It will be removed from your profile. This cannot be undone.'}
         onConfirm={async () => { await del(`/media/assets/${remove!.id}`); setRemove(null); toast('File deleted'); qc.invalidateQueries({ queryKey: ['my-assets'] }); }} />
     </div>
   );

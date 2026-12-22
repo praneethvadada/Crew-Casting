@@ -38,7 +38,7 @@ Docs must describe the code as it actually is.
   - **Logo:** the red "C" artwork (`infra/brand/ccs-logo-source.png`, transparent), always the original colours, and **always with its shadow** (the client requires it).
   - See `docs/10-frontend.md`.
 - **Images:** the website shows no stock or decorative photographs. The admin image library (Admin → Imagery & rights, with rights records) is kept for later use; if a photograph is ever shown again it must come from there. Never hard-code image URLs in the web app.
-- **Flow order:** signup → Master Profile (must be 100%) → register as → requirements → role form + media → review → payment → active. Registration is blocked server-side until the profile is complete.
+- **Flow order:** signup → Master Profile (must be 100%, includes the talent categories) → visible to casting, found by category. **Casting roles are hidden everywhere by default** (Admin → Settings → "Casting roles and registrations", `castingRolesEnabled`, D-36); only when it is switched on does the flow continue: register as → requirements → role form + media → review → payment → active. Registration is blocked server-side while roles are off and until the profile is complete. New screens that name a role, registration or fee must use `useCastingRoles()`.
 - **Logo:** use only the official artwork (`infra/brand/ccs-logo-source.png` → `node infra/scripts/brand-assets.cjs apps/web/public/brand`). Never redraw or reinterpret it.
 - **Configuration:** everything is admin-configurable (roles, forms, prices, validity). Nothing is hard-coded.
 - **Canada only:** Canadian company. Legal text is Canadian (`legal-documents.ts`). Personal data and media are stored in Canada (media and backups are enforced to AWS `ca-central-1`/`ca-west-1`), and hosting must be in Canada. Stripe is the only payment gateway.
@@ -49,7 +49,7 @@ Docs must describe the code as it actually is.
 ```bash
 npm run infra:up && npm run dev      # infra + all services + web (http://localhost:5173)
 npm run seed                         # idempotent dev data
-node infra/scripts/smoke.mjs         # 77-check end-to-end test (needs the dev stack running)
+node infra/scripts/smoke.mjs         # 123-check end-to-end test (needs the dev stack running)
 npm run typecheck
 docker compose build                 # production images (see docs/11-deployment.md)
 ```

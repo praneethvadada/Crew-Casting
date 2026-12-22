@@ -10,12 +10,15 @@ import { date, dateTime, moneyExact } from '../../lib/format';
 import type { Asset } from '../../lib/upload';
 import { AdminPage, Card } from './kit';
 import { AnswersView } from './MasterProfileView';
+import { UserNotes } from './UserNotes';
+import { useCastingRoles } from '../../lib/features';
 import { useMonetization } from '../../lib/monetization';
 
-const TABS = ['Overview', 'Master Profile', 'Role registrations', 'Media', 'Payments', 'History'] as const;
+const TABS = ['Overview', 'Master Profile', 'Role registrations', 'Media', 'Payments', 'Notes', 'History'] as const;
 
 export default function UserDetail() {
   const { on: monetized } = useMonetization();
+  const { on: rolesOn } = useCastingRoles();
   const { id } = useParams();
   const { user: me } = useAuth();
   const qc = useQueryClient();
@@ -25,7 +28,8 @@ export default function UserDetail() {
   const [preview, setPreview] = useState<Asset | null>(null);
   const u = useQuery({ queryKey: ['a-user', id], queryFn: () => get<{ user: any; history: any[] }>(`/auth/admin/users/${id}`) });
   const profile = useQuery({ queryKey: ['a-profile', id], retry: false, queryFn: () => get<{ profile: any; form: any; consents: any[] }>(`/accounts/admin/profiles/${id}`) });
-  const regs = useQuery({ queryKey: ['a-user-regs', id], queryFn: () => get<{ items: any[] }>(`/hiring/admin/registrations?userId=${id}&pageSize=100`) });
+  const cats = useQuery({ queryKey: ['a-categories'], queryFn: () => get<{ categories: { slug: string; label: string }[] }>('/hiring/admin/talent-categories') });
+  const regs = useQuery({ queryKey: ['a-user-regs', id], enabled: rolesOn, queryFn: () => get<{ items: any[] }>(`/hiring/admin/registrations?userId=${id}&pageSize=100`) });
   const pays = useQuery({ queryKey: ['a-user-pays', id], queryFn: () => get<{ items: any[] }>(`/payments/admin/payments?userId=${id}&pageSize=100`) });
   const media = useQuery({ queryKey: ['a-user-media', id], enabled: tab === 'Media', queryFn: () => get<{ items: any[] }>(`/media/admin/assets?userId=${id}&pageSize=100`) });
   if (!u.data) return <PageLoading />;
@@ -56,7 +60,7 @@ export default function UserDetail() {
           : <button className="btn btn-dark btn-sm" onClick={() => setStatus('active')}>Reactivate account</button>)}
       </>}>
       <div className="tabs" style={{ marginBottom: 28 }}>
-        {TABS.filter((t) => monetized || t !== 'Payments').map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === 'Role registrations' && regs.data ? <span className="count">{regs.data.items.length}</span> : null}</button>)}
+        {TABS.filter((t) => (monetized || t !== 'Payments') && (rolesOn || t !== 'Role registrations')).map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === 'Role registrations' && regs.data ? <span className="count">{regs.data.items.length}</span> : null}{t === 'Notes' && user.noteCount ? <span className="count">{user.noteCount}</span> : null}</button>)}
       </div>
 
       {tab === 'Overview' && (
@@ -68,6 +72,7 @@ export default function UserDetail() {
                 <div className="stack gap-8">
                   {p.completedAt ? <Status status="active" label={`Completed ${date(p.completedAt)}`} /> : <Status status="pending" label="Not yet complete" />}
                   <span className="muted">{[p.city, p.province].filter(Boolean).join(', ') || 'Location not provided'}</span>
+                  {(p.talentCategories ?? []).length > 0 && <span className="row gap-4 wrap">{(p.talentCategories as string[]).map((s) => <span className="tag-soft" key={s}>{cats.data?.categories.find((c) => c.slug === s)?.label ?? s}</span>)}</span>}
                   <button className="link" onClick={() => setTab('Master Profile')} style={{ alignSelf: 'flex-start' }}>View submitted profile</button>
                 </div>
               </div>
@@ -76,17 +81,20 @@ export default function UserDetail() {
           <Card title="Account">
             <dl className="dl">
               <dt>Joined</dt><dd>{dateTime(user.createdAt)}</dd>
+              {p?.memberNo && <><dt>Member number</dt><dd style={{ fontVariantNumeric: 'tabular-nums' }}>{p.memberNo}</dd></>}
               <dt>Last sign-in</dt><dd>{user.lastLoginAt ? dateTime(user.lastLoginAt) : '—'}</dd>
-              <dt>Role registrations</dt><dd>{regs.data?.items.length ?? '—'} ({regs.data?.items.filter((r) => ['active', 'expiring_soon'].includes(r.status)).length ?? 0} active)</dd>
+              {rolesOn && <><dt>Role registrations</dt><dd>{regs.data?.items.length ?? '—'} ({regs.data?.items.filter((r) => ['active', 'expiring_soon'].includes(r.status)).length ?? 0} active)</dd></>}
               {monetized && <><dt>Total paid</dt><dd>{moneyExact(paid, 'CAD')}</dd></>}
             </dl>
           </Card>
-          <Card title="Role registrations" action={<button className="link" onClick={() => setTab('Role registrations')}>View all</button>} flush>
-            <div className="a-list">
-              {(regs.data?.items ?? []).map((r) => <Link to={`/admin/registrations/${r.id}`} key={r.id}><strong>{r.role?.name}</strong><span className="muted">{r.expiresAt ? `until ${date(r.expiresAt, 'medium')}` : ''}</span><span style={{ marginLeft: 'auto' }}><Status status={r.status} /></span></Link>)}
-              {regs.data?.items.length === 0 && <div className="muted">No role registrations yet.</div>}
-            </div>
-          </Card>
+          {rolesOn && (
+            <Card title="Role registrations" action={<button className="link" onClick={() => setTab('Role registrations')}>View all</button>} flush>
+              <div className="a-list">
+                {(regs.data?.items ?? []).map((r) => <Link to={`/admin/registrations/${r.id}`} key={r.id}><strong>{r.role?.name}</strong><span className="muted">{r.expiresAt ? `until ${date(r.expiresAt, 'medium')}` : ''}</span><span style={{ marginLeft: 'auto' }}><Status status={r.status} /></span></Link>)}
+                {regs.data?.items.length === 0 && <div className="muted">No role registrations yet.</div>}
+              </div>
+            </Card>
+          )}
           <Card title="Consents" flush>
             <div className="a-list">
               {(profile.data?.consents ?? []).map((c) => <div key={c.id}><span>{c.document_type.replace(/_/g, ' ')} <span className="muted">v{c.document_version}</span></span><span className="muted" style={{ marginLeft: 'auto' }}>{c.withdrawn_at ? 'Withdrawn' : date(c.accepted_at, 'medium')}</span></div>)}
@@ -135,6 +143,8 @@ export default function UserDetail() {
           </table>
         </div>
       )}
+
+      {tab === 'Notes' && <UserNotes userId={id!} name={name} />}
 
       {tab === 'History' && (
         <div className="table-wrap">

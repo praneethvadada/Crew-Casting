@@ -4,6 +4,61 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-12-22: Member number from the join moment, and internal notes about each user
+
+**Why:** the owner asked for two things. (1) The "Joined: Member no." number should be built from the moment a member joins, in the form `yyyymmddmmssms` (year, month, day, then minute, second and millisecond), instead of 1, 2, 3. (2) Every user in the admin Users list should have a **More** button with a drop-down and a **Notes** entry: text-only notes, each with a title and a body made of headings and paragraphs, no images or media, and comfortable on a phone.
+
+**Changed:**
+- **Member number (account service):** migration `004_member_number_timestamp.sql`. `profiles.member_no` is now TEXT, for example `202612221800086` (`20261222` + minute `18` + second `00` + millisecond `086`, in UTC, 15 digits, unique). The database function `next_member_number()` is the column default: it gives the number of the moment a profile row is created (writers go one at a time under an advisory lock, and a number that is already taken moves on by a millisecond). Existing members were renumbered from their profile's `created_at` (oldest first, same tie rule). The old sequence `member_no_seq` is dropped. The API field `memberNo` is now a string. The hour is **not** part of the number, following the owner's pattern (see Open).
+- **Notes (auth service):** migration `003_user_notes.sql` adds `user_notes`. New admin-only endpoints `GET` and `POST /auth/admin/users/:id/notes`, `PUT` and `DELETE /auth/admin/users/:id/notes/:noteId`; `GET /auth/admin/users` and `/auth/admin/users/:id` also return `noteCount`. A note is a title (1 to 140 characters) and up to 100 blocks of `heading`, `subheading`, `paragraph`, `bullets` or `numbered` (8,000 characters per block, about 60 KB per note). Any other block type is refused and unknown keys such as an image address are dropped, so a note can never hold an image or a file. The server tidies what was typed: headings are one line, pasted bullets and numbers are removed from list items, empty blocks are dropped. Members cannot read or write notes (403), and a member's own `/auth/me` never carries note data.
+- **Audit:** `admin.notes_viewed`, `admin.note_created`, `admin.note_updated` and `admin.note_deleted` record who did what and when, **never the title or the text** (the log cannot be edited, but a note about a person must be erasable).
+- **Web, Users list:** each row has a **More** button (`MoreMenu` in `pages/admin/kit.tsx`) with "View profile" and "Notes" (with a count badge). The menu is drawn above the page, flips upward near the bottom of the window, works with arrow keys and Escape, and on a phone opens as a bottom sheet with large touch targets. The table becomes a stack of cards at 720px and narrower (`table cards`), and the More column stays in view while a wide table scrolls sideways. The "Account type" column now shows only when "All account types" is chosen, because with one type chosen every row says the same.
+- **Web, notes:** `pages/admin/UserNotes.tsx` holds the notes drawer (full width on a phone) and the same list as a new **Notes** tab on the user page (with the count). Writing a note: a title and blocks, each with a type picker, move up / move down / remove buttons and a text field, and "Add" buttons for the five block types (the new block gets the cursor). Closing with unsaved text asks first; deleting asks and says it cannot be undone. Notes are shown as plain text (React escapes it), so pasted `<b>` or `<script>` appears as typed. The user page's Account card also shows the **Member number**.
+- **Web, other:** icons `note`, `arrowUp`, `arrowDown`; the admin dashboard activity feed has plain names for the note events and leaves out "opened the notes".
+- **Smoke test:** 123 checks (113 + 10 new). The member-number check now expects 15 digits of text with today's UTC date. New: a member cannot read or write notes; a note with a heading, a paragraph and bullets is stored with the empty block dropped; an image block and an empty title are refused; the Users list carries `noteCount`; an edit marks the note "edited"; the audit log has the events but never the note text; delete works.
+
+**Verified:**
+- `tsc` clean in every workspace (`npm run typecheck`).
+- 41 API checks, on the dev stack and again on a clean demo stack: member number format and date; 401 and 403; create, tidy, list, count, update; validation limits; another user's address; audit without content; delete.
+- Smoke **123 / 123** on a clean seeded stack.
+- Migration 004 was first run on a scratch database: two profiles with the same millisecond got consecutive numbers, a `-05:00` timestamp was converted to UTC, the column is TEXT, five of five numbers distinct, and new inserts get unique numbers from the default.
+- In the browser (Users list, notes drawer, user page, member Home) at desktop width, a 603px pane, 375px and 320px phones: no horizontal scroll at any of them; every button in the notes drawer is 44px tall on a phone; the More menu by mouse and by keyboard (Enter, arrow keys, Escape returns focus); it flips upward in a short window; the discard and delete confirmations; a note containing `<b>` text, a very long title and a very long unbroken word; the member Home card shows "Member no. 202612221738779" at phone width.
+- Found and fixed while testing: the block header of the editor ran off the card at 320px (it now wraps), a long email was cut off in a phone card (it now wraps), the More column was pushed out of view at laptop width (it is now pinned and the table is more compact), and a newly added block did not take the cursor.
+- Not tested: running the previous build against the migrated databases (the old code only reads `member_no` and relies on its default, so it should keep working, which is what makes `./deploy.sh rollback` safe).
+
+**Open:**
+- The number follows the owner's pattern literally: **no hour**, so it does not keep growing with time. It is in **UTC**, so its date can differ from a Canadian evening date and its minute differs from the wall clock in a time zone with a 30-minute offset (for example India). Adding the hour, or using a Canadian time zone, would be a new migration.
+- Existing members' numbers changed from 1, 2, 3 to join-moment numbers. Nothing else stored the old numbers.
+- Notes about a person are personal data (PIPEDA). They are admin-only, can be deleted for good, and are removed with the account, but they are not part of a member's self-service export; an access request is answered by an administrator by hand. Counsel should confirm this before launch.
+- The member menu still has the "Note: Soon" placeholder from the client's sketch. These notes are the administrators' notes about a member. Whether members should also get notes of their own, and who could read them, is for the owner to decide.
+- Deploy: auth migration 003 and account migration 004 apply when the services start.
+
+---
+
+## 2026-12-22: Casting roles are hidden everywhere (one switch, off by default)
+
+**Why:** the owner asked that the casting roles and everything around them (role registration forms, registrations, validity, payments) are not visible anywhere. Members now only complete the Master Profile, choose their categories, and casting finds them by category. Nothing was deleted: one switch, **Admin → Settings → Casting roles and registrations** (`castingRolesEnabled`, **off by default**), brings the whole role flow back.
+
+**Changed:**
+- **Setting and API gate (hiring service):** `castingRolesEnabled` (default `false`; an absent key counts as off, so a server that never set it hides roles after the deploy). `GET /settings/public` returns it. While off: `GET /roles` returns an empty list, `GET /roles/:slug` and `/requirements` return 404, `POST /me/registrations` returns 404. Existing registrations, payments and the admin and internal endpoints are untouched, so nothing in flight is stranded.
+- **Talent search without registrations:** new account endpoint `POST /internal/profiles/search` (viewer, text, category, city, province, gender, age, paging). While roles are off, `GET /admin/talent` lists people whose Master Profile is **complete**, filtered by category, location, gender and age (age filters are clamped to 0 to 120); casting professionals also need the Casting Visibility consent to be in effect (a withdrawn consent still hides). `GET /admin/talent/:userId` for casting needs a completed, casting-visible profile instead of an active registration. The casting profile carries the category labels (`talentCategoryLabels`) and no role dossiers.
+- **Admin stats:** `GET /accounts/admin/stats` adds `byCategory` (completed profiles per category). The admin dashboard shows it as "Talent by category" in place of "Registrations by role".
+- **Wording:** the default casting-visibility notice no longer mentions role registrations (migration `007_reset_visibility_notice.sql` removes only the old default text so the new default shows; a notice an admin wrote is kept). The welcome notification is neutral.
+- **Bug fixed (Settings page could not save):** `GET /admin/settings` listed the internal flag `migration.talentCategoryField`, which `PUT` rejects (422). Internal flags are no longer listed, and the smoke test now saves everything the page loads.
+- **Web:** new `lib/features.ts` (`useCastingRoles`, off until loaded) and `components/RolesOnly.tsx` (a route guard like `MonetizedOnly`). With the switch off:
+  - the public site has no "Casting roles" in the header, menu or footer, `/casting-roles*` redirect home, and the landing page and the sign-up side panel describe a profile found by category;
+  - the studio drops "My casting roles" (menu, tab bar where **Profile** replaces **Roles**, Home tiles, the "My casting roles" section, onboarding steps, the "profile completed" page), shows category chips on Home and the casting profile, hides registration, expiry and payment notifications and the registration e-mail preference, and `/studio/register*`, `/studio/roles`, `/studio/registrations*`, `/studio/payments*` redirect;
+  - the admin panel drops Casting roles, Registrations and Payments from the navigation, the role and revenue cards from the dashboard, the role-form table from the Form builder, the role filter from Talent search, the role tabs from the user page and the "By casting role" audience; `/admin/roles*`, `/admin/registrations*`, `/admin/payments` redirect.
+  - `useMonetization` is also off while roles are off (prices belong to roles).
+- **Not changed:** the "Roles" row on member Home (Actor, Crew, your own role) is a separate feature and stays. The legal documents still mention role registrations (see Open).
+- **Smoke test:** 12 new checks (113 in total): default off, internal flags not listed and the Settings page saves what it loads, roles hidden / 404 / registration refused, category talent search, per-category statistics. The role journey switches the setting on first and the run ends with it off.
+
+**Verified:** `tsc` clean in every workspace; 28 API checks on the dev stack (roles off, 404s, search by category as admin and as a casting professional, consent withdrawal hides from casting only, switching on restores the registration-based search, switching back); full smoke **113 / 113** on a clean seeded install; in the browser at desktop and phone width: landing, sign-up panel, `/casting-roles` redirect, member onboarding, Home, casting profile preview, member menu and tab bar, admin dashboard, navigation, Form builder, Talent search, user page, Notifications and Settings (switch on and off with Save), and member Home and admin Casting roles with the switch on.
+
+**Open:** the Terms, Privacy Policy and Casting Visibility Consent (v2026.2) still describe role registrations: counsel should revise them and publish a new version. Decide whether the member "Roles" row on Home should go too.
+
+---
+
 ## 2026-12-21: "Sky blue" theme, the new red logo, and the member profile page
 
 **Why:** the client sent a new red "C" logo, a hand-drawn sketch of the member pages and blue app screens (white, light grey and sky blue). After a demo page the owner approved the blue look and asked for it to be built. Writings (quotes, poems, articles) were in the sketch's member menu but have never been part of the product, so they are **not built**: the menu lists "Writings: To be decided".
@@ -23,6 +78,14 @@ Newest first. Each entry says what changed, why, and how it was verified.
 - **Dev tooling:** `apps/web/vite.config.ts` reads `API_PROXY` so a second (demo) stack can run on other ports (see `docs/03-local-development.md`).
 
 - **Tab icon, SEO and sharing:** `favicon.ico` at the site root (16/32/48), icons 48 and 192, a 1200x630 share image (`/brand/og-image.png`, logo with shadow on white), Open Graph and Twitter tags, canonical link, `site.webmanifest` (theme colour sky blue), `robots.txt` (keeps `/studio`, `/admin`, `/api` out of search) and `sitemap.xml`, all generated by `infra/scripts/brand-assets.cjs`. Icon and logo URLs now use `?v=3` so browsers drop the old cached (gold) icon. Verified with typecheck and `npm run build -w @ccs/web`; the live tab icon changes only after deploy plus a hard refresh.
+
+- **Show/hide password:** new `PasswordInput` (`components/ui.tsx`) with an eye button (44px target, labelled "Show password"/"Hide password", `aria-pressed`). Used on sign-in, sign-up, reset password, Settings → change password, admin temporary password and the site passcode screen. Verified in the browser on sign-up (type switches password ↔ text, icon switches) and `tsc` clean.
+
+- **Home page:** removed the "Example preview" badge from the "Your studio" card on the public landing page.
+
+- **Talent categories (2026-12-22):** members choose their categories (Principals, Background, Kids, Stunts, Voice-Over, Special Skills, Models, Animal Wrangler, Infants) in a new required Master Profile question, shown as tick boxes (or radio buttons in single mode). New admin page **Talent categories** (rename, enable/disable, add, reorder, and **single or multiple choice**). Stored as `profiles.talent_categories` (GIN index) and searchable: Talent search has a Category filter and result cards show the categories; casting profiles list them. New form field type `talent_category`; hiring migration 006, account migration 003; existing installs get the Master Profile question automatically as a new published version.
+- **Casting roles list:** publish/unpublish is now an Enabled / Disabled switch per role (hidden from members when disabled).
+- **Verification:** `tsc` clean; API checks (17) for categories, single/multiple, disabled/unknown slugs, permissions; browser checks of the member picker, the admin Categories page and the role switch; full smoke 101/101 on a clean seeded install (6 new checks).
 
 **Not done / open:** the auditions and jobs search, My Credits, My Jobs, My Network, Events, Post, Note and Group are placeholders only. The jobs search conflicts with the owner's earlier decision that talent do not apply to casting calls (D-23) and needs a decision. Member profiles are visible only to their owner (a network would need a privacy decision first).
 

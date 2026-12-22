@@ -124,3 +124,16 @@ export function Confirm({ open, title, body, confirmLabel = 'Confirm', danger, o
     </Modal>
   );
 }
+
+/** Password box with an eye button that shows or hides what was typed. */
+export function PasswordInput({ className = 'input', ...rest }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="pw-wrap">
+      <input {...rest} className={className} type={show ? 'text' : 'password'} />
+      <button type="button" className="pw-eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} title={show ? 'Hide password' : 'Show password'}>
+        <Icon name={show ? 'eyeOff' : 'eye'} size={20} />
+      </button>
+    </span>
+  );
+}

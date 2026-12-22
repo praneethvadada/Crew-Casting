@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router';
 import { MonetizedOnly } from './components/MonetizedOnly';
+import { RolesOnly } from './components/RolesOnly';
 import { PublicLayout } from './components/SiteChrome';
 import { PageLoading } from './components/ui';
 import { isStaff, useAuth } from './lib/auth';
@@ -30,8 +31,8 @@ export const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { path: '/', element: <Landing /> },
-      { path: '/casting-roles', element: <Roles /> },
-      { path: '/casting-roles/:slug', element: <RoleDetail /> },
+      { path: '/casting-roles', element: <RolesOnly to="/"><Roles /></RolesOnly> },
+      { path: '/casting-roles/:slug', element: <RolesOnly to="/"><RoleDetail /></RolesOnly> },
       { path: '/legal/:type', element: <Legal /> },
     ],
   },
@@ -49,14 +50,14 @@ export const router = createBrowserRouter([
       { path: 'verify-email', element: L(() => import('./pages/studio/VerifyEmail')) },
       { path: 'profile', element: L(() => import('./pages/studio/Profile')) },
       { path: 'profile/complete', element: L(() => import('./pages/studio/ProfileComplete')) },
-      { path: 'register', element: L(() => import('./pages/studio/RegisterAs')) },
-      { path: 'roles', element: L(() => import('./pages/studio/Registrations')) },
+      { path: 'register', element: <RolesOnly to="/studio">{L(() => import('./pages/studio/RegisterAs'))}</RolesOnly> },
+      { path: 'roles', element: <RolesOnly to="/studio">{L(() => import('./pages/studio/Registrations'))}</RolesOnly> },
       { path: 'media', element: L(() => import('./pages/studio/Media')) },
       { path: 'registrations', element: <Navigate to="/studio/roles" replace /> },
-      { path: 'register/:slug', element: L(() => import('./pages/studio/StartRegistration')) },
-      { path: 'registrations/:id', element: L(() => import('./pages/studio/Registration')) },
-      { path: 'registrations/:id/payment', element: L(() => import('./pages/studio/Payment')) },
-      { path: 'registrations/:id/activation', element: L(() => import('./pages/studio/Activation')) },
+      { path: 'register/:slug', element: <RolesOnly to="/studio">{L(() => import('./pages/studio/StartRegistration'))}</RolesOnly> },
+      { path: 'registrations/:id', element: <RolesOnly to="/studio">{L(() => import('./pages/studio/Registration'))}</RolesOnly> },
+      { path: 'registrations/:id/payment', element: <RolesOnly to="/studio">{L(() => import('./pages/studio/Payment'))}</RolesOnly> },
+      { path: 'registrations/:id/activation', element: <RolesOnly to="/studio">{L(() => import('./pages/studio/Activation'))}</RolesOnly> },
       { path: 'casting-profile', element: L(() => import('./pages/studio/CastingProfile')) },
       { path: 'messages', element: L(() => import('./pages/studio/Messages')) },
       { path: 'messages/:id', element: L(() => import('./pages/studio/Messages')) },
@@ -73,12 +74,12 @@ export const router = createBrowserRouter([
       { index: true, element: L(() => import('./pages/admin/Dashboard')) },
       { path: 'users', element: L(() => import('./pages/admin/Users')) },
       { path: 'users/:id', element: L(() => import('./pages/admin/UserDetail')) },
-      { path: 'roles', element: L(() => import('./pages/admin/Roles')) },
-      { path: 'roles/:id', element: L(() => import('./pages/admin/RoleEditor')) },
+      { path: 'roles', element: <RolesOnly to="/admin">{L(() => import('./pages/admin/Roles'))}</RolesOnly> },
+      { path: 'roles/:id', element: <RolesOnly to="/admin">{L(() => import('./pages/admin/RoleEditor'))}</RolesOnly> },
       { path: 'forms', element: L(() => import('./pages/admin/Forms')) },
       { path: 'forms/:id', element: L(() => import('./pages/admin/FormBuilder')) },
-      { path: 'registrations', element: L(() => import('./pages/admin/Registrations')) },
-      { path: 'registrations/:id', element: L(() => import('./pages/admin/RegistrationDetail')) },
+      { path: 'registrations', element: <RolesOnly to="/admin">{L(() => import('./pages/admin/Registrations'))}</RolesOnly> },
+      { path: 'registrations/:id', element: <RolesOnly to="/admin">{L(() => import('./pages/admin/RegistrationDetail'))}</RolesOnly> },
       { path: 'payments', element: <MonetizedOnly to="/admin">{L(() => import('./pages/admin/Payments'))}</MonetizedOnly> },
       { path: 'talent', element: L(() => import('./pages/admin/Talent')) },
       { path: 'talent/:userId', element: L(() => import('./pages/admin/TalentProfile')) },
@@ -88,6 +89,7 @@ export const router = createBrowserRouter([
       { path: 'media', element: L(() => import('./pages/admin/MediaModeration')) },
       { path: 'compliance', element: L(() => import('./pages/admin/Compliance')) },
       { path: 'imagery', element: L(() => import('./pages/admin/Imagery')) },
+      { path: 'categories', element: L(() => import('./pages/admin/Categories')) },
       { path: 'settings', element: L(() => import('./pages/admin/Settings')) },
       { path: 'audit', element: L(() => import('./pages/admin/Audit')) },
     ],

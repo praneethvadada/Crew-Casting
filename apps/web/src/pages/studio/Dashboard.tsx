@@ -6,31 +6,39 @@ import { get } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { date, daysUntil, moneyExact, relative } from '../../lib/format';
 import { useDocumentTitle } from '../../lib/hooks';
-import { useAsset, useMyRegistrations, useNotifications, useProfile, useRoles, useThreads } from '../../lib/queries';
+import { useAsset, useMyRegistrations, useNotifications, useProfile, useRoles, useTalentCategories, useThreads } from '../../lib/queries';
 import { RegPass } from './RegPass';
 import { MemberRoles } from './MemberRoles';
+import { useCastingRoles } from '../../lib/features';
 import { useMonetization } from '../../lib/monetization';
 
 /** Before the Master Profile is complete, the studio is an onboarding journey. */
 function Onboarding({ completion, steps, firstName, emailVerified }: { completion: number; steps: string[]; firstName: string; emailVerified: boolean }) {
   const { on: paid } = useMonetization();
+  const { on: rolesOn } = useCastingRoles();
   const started = completion > 0;
   return (
     <div className="container onboard">
       <div className="stack gap-24">
         <span className="eyebrow">Welcome{firstName ? `, ${firstName}` : ''}</span>
         <h1 className="display-l">{started ? <>Let’s finish your <em>Master Profile.</em></> : <>First, build your <em>Master Profile.</em></>}</h1>
-        <p className="lede">Your Master Profile holds everything that belongs to you — your details, photographs, videos, experience and documents. Once it’s complete, you can register for casting roles.</p>
+        <p className="lede">Your Master Profile holds everything that belongs to you — your details, the categories you work in, photographs, videos, experience and documents. {rolesOn ? 'Once it’s complete, you can register for casting roles.' : 'Once it’s complete, casting professionals can find you by category.'}</p>
         <ol className="journey">
           <li className="done"><span className="n"><Icon name="check" size={18} stroke={2.4} /></span><div><strong>Account created</strong><p>{emailVerified ? 'Email verified' : paid ? 'Verify your email before payment' : 'Verify your email before activation'}</p></div>{!emailVerified && <Link to="/studio/verify-email" className="link">Verify</Link>}</li>
           <li className="current"><span className="n">2</span><div><strong>Master Profile</strong><p>{completion}% complete · {steps.join(', ')}</p></div><span className="num" style={{ fontWeight: 700 }}>{completion}%</span></li>
-          <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Register for casting roles</strong><p>Choose Principal Actor, Dancer, Fighter and more</p></div></li>
-          <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>{paid ? 'Role requirements and payment' : 'Role requirements'}</strong><p>Each role has its own information, media{paid ? ', fee' : ''} and validity</p></div></li>
-          <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Active and visible to casting</strong><p>Your profile appears for the roles you registered</p></div></li>
+          {rolesOn ? (
+            <>
+              <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Register for casting roles</strong><p>Choose Principal Actor, Dancer, Fighter and more</p></div></li>
+              <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>{paid ? 'Role requirements and payment' : 'Role requirements'}</strong><p>Each role has its own information, media{paid ? ', fee' : ''} and validity</p></div></li>
+              <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Active and visible to casting</strong><p>Your profile appears for the roles you registered</p></div></li>
+            </>
+          ) : (
+            <li className="locked"><span className="n"><Icon name="lock" size={16} /></span><div><strong>Visible to casting</strong><p>Casting professionals find you by category, location and playing age</p></div></li>
+          )}
         </ol>
         <div className="row gap-12 wrap">
           <Link to="/studio/profile" className="btn btn-primary">{started ? 'Continue my Master Profile' : 'Start my Master Profile'} <Icon name="arrow" size={18} /></Link>
-          <Link to="/casting-roles" className="btn btn-ghost">Browse casting roles</Link>
+          {rolesOn && <Link to="/casting-roles" className="btn btn-ghost">Browse casting roles</Link>}
         </div>
       </div>
       <aside className="onboard-aside hide-mobile" aria-label="Master Profile progress">
@@ -56,6 +64,8 @@ export default function Dashboard() {
   const p = profile.data?.profile;
   const done = !!p && p.completion >= 100 && !!p.completedAt;
   const { on: monetized } = useMonetization();
+  const { on: rolesOn } = useCastingRoles();
+  const cats = useTalentCategories();
   const pays = useQuery({ queryKey: ['payments'], enabled: done && monetized, queryFn: () => get<{ items: any[] }>('/payments/me/payments') });
   const head = useAsset(p?.headshotAssetId);
   const toast = useToast();
@@ -67,19 +77,20 @@ export default function Dashboard() {
   const mine = allRoles.filter((r) => regByRole.has(r.id) && regByRole.get(r.id)!.status !== 'cancelled');
   const others = allRoles.filter((r) => !mine.includes(r));
   const active = (regs.data?.registrations ?? []).filter((r) => ['active', 'expiring_soon'].includes(r.status));
-  const expiring = (regs.data?.registrations ?? []).filter((r) => r.status === 'expiring_soon' || r.status === 'expired');
+  const expiring = !rolesOn ? [] : (regs.data?.registrations ?? []).filter((r) => r.status === 'expiring_soon' || r.status === 'expired');
   const name = p.displayName || `${p.firstName} ${p.lastName}`.trim();
   const headUrl = head.data?.asset.variants?.medium ?? head.data?.asset.url;
   const unread = threads.data?.unread ?? 0;
   const first = `${p.firstName} ${p.lastName}`.trim();
   const place = [p.city, p.province, p.country].filter(Boolean).join(', ');
+  const myCategories = (p.talentCategories ?? []).map((slug) => cats.data?.categories.find((c) => c.slug === slug)?.label ?? slug);
   const tiles: { to?: string; icon: string; title: string; soon?: boolean }[] = [
     { to: '/studio/media?show=image', icon: 'image', title: 'My Images' },
     { to: '/studio/media?show=reel', icon: 'reel', title: 'My Reels' },
     { to: '/studio/media?show=video', icon: 'video', title: 'My Videos' },
     { to: '/studio/media', icon: 'folder', title: 'My Portfolio' },
     { to: '/studio/profile', icon: 'idBadge', title: 'Master Profile' },
-    { to: '/studio/roles', icon: 'layers', title: 'My Casting Roles' },
+    ...(rolesOn ? [{ to: '/studio/roles', icon: 'layers', title: 'My Casting Roles' }] : []),
     { to: '/studio/casting-profile', icon: 'eye', title: 'Casting Profile' },
     { to: '/studio/messages', icon: 'mail', title: unread ? `Messages (${unread})` : 'Messages' },
     { to: '/studio/settings', icon: 'settings', title: 'Settings and Privacy' },
@@ -97,7 +108,7 @@ export default function Dashboard() {
           <h1>Where Talent Meets Opportunity.</h1>
           <p>Discover. Connect. Create.</p>
           <div className="row gap-12 wrap">
-            <Link to="/studio/register" className="btn btn-light">Find casting roles</Link>
+            {rolesOn ? <Link to="/studio/register" className="btn btn-light">Find casting roles</Link> : <Link to="/studio/media" className="btn btn-light">Add photos and videos</Link>}
             <Link to="/studio/profile" className="btn btn-soft">My Master Profile</Link>
           </div>
         </section>
@@ -117,7 +128,11 @@ export default function Dashboard() {
             <MemberRoles profile={p} />
             <div className="row gap-12 wrap">
               <span className="badge"><Icon name="check" size={14} stroke={2.6} /> Master profile completed</span>
-              <span className="muted small">{active.length} active casting role{active.length === 1 ? '' : 's'}</span>
+              {rolesOn
+                ? <span className="muted small">{active.length} active casting role{active.length === 1 ? '' : 's'}</span>
+                : myCategories.length > 0
+                  ? <span className="row gap-8 wrap" aria-label="My categories">{myCategories.map((c) => <span className="tag-soft" key={c}>{c}</span>)}</span>
+                  : <Link to="/studio/profile" className="link small">Choose your categories</Link>}
               <Link to="/studio/profile" className="btn btn-outline btn-sm"><Icon name="edit" size={16} /> Edit Master Profile</Link>
             </div>
           </div>
@@ -160,22 +175,28 @@ export default function Dashboard() {
 
         <div className="dash-grid">
           <div className="stack gap-40">
-            <section>
-              <div className="block-head"><h2>My casting roles</h2><Link to="/studio/roles" className="link">Manage roles</Link></div>
-              <div className="passes-list">
-                {mine.map((role) => <RegPass key={role.id} role={role} reg={regByRole.get(role.id)} />)}
-                {others.slice(0, mine.length ? 2 : 3).map((role) => <RegPass key={role.id} role={role} />)}
-              </div>
-              <Link to="/studio/register" className="btn btn-primary" style={{ marginTop: 22 }}><Icon name="plus" size={18} /> Register for {mine.length ? 'another' : 'a casting'} role</Link>
-            </section>
+            {rolesOn && (
+              <section>
+                <div className="block-head"><h2>My casting roles</h2><Link to="/studio/roles" className="link">Manage roles</Link></div>
+                <div className="passes-list">
+                  {mine.map((role) => <RegPass key={role.id} role={role} reg={regByRole.get(role.id)} />)}
+                  {others.slice(0, mine.length ? 2 : 3).map((role) => <RegPass key={role.id} role={role} />)}
+                </div>
+                <Link to="/studio/register" className="btn btn-primary" style={{ marginTop: 22 }}><Icon name="plus" size={18} /> Register for {mine.length ? 'another' : 'a casting'} role</Link>
+              </section>
+            )}
 
             <section>
               <div className="block-head"><h2>How productions find you</h2><Link to="/studio/casting-profile" className="link">Preview my casting profile</Link></div>
               <div className="how-found">
                 <p className="lede" style={{ color: 'var(--ink)' }}>
-                  {active.length
-                    ? <>Directors and producers browse the casting profiles of talent with an active registration. Yours is visible for <strong>{active.map((r) => r.role.name).join(', ')}</strong>.</>
-                    : <>Directors and producers browse the casting profiles of talent with an active registration. Register for a casting role to become visible.</>}
+                  {!rolesOn
+                    ? (myCategories.length > 0
+                      ? <>Directors and producers search for talent by category, location and playing age. You appear in searches for <strong>{myCategories.join(', ')}</strong>.</>
+                      : <>Directors and producers search for talent by category, location and playing age. <Link to="/studio/profile" className="link">Choose your categories</Link> in your Master Profile so casting can find you.</>)
+                    : active.length
+                      ? <>Directors and producers browse the casting profiles of talent with an active registration. Yours is visible for <strong>{active.map((r) => r.role.name).join(', ')}</strong>.</>
+                      : <>Directors and producers browse the casting profiles of talent with an active registration. Register for a casting role to become visible.</>}
                 </p>
                 <p className="muted">If a production is interested, our casting team contacts you through Messages. You never need to apply — keep your profile, photographs and videos current.</p>
               </div>

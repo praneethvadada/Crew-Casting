@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { get, post } from '../lib/api';
 import { Logo } from './Brand';
-import { ErrorNote, PageLoading, Spinner } from './ui';
+import { ErrorNote, PageLoading, PasswordInput, Spinner } from './ui';
 
 /**
  * Holds the whole website back until the visitor enters the site passcode (when
@@ -41,7 +41,7 @@ export function SiteGate({ children }: { children: ReactNode }) {
         </div>
         <ErrorNote error={error} />
         <label className="stack gap-8"><span>Passcode</span>
-          <input className="input" type="password" inputMode="numeric" autoComplete="off" autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
+          <PasswordInput inputMode="numeric" autoComplete="off" autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
         </label>
         <button className="btn btn-primary btn-block" type="submit" disabled={busy || !code.trim()}>{busy ? <Spinner size={16} /> : 'Open website'}</button>
       </form>

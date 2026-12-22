@@ -24,7 +24,7 @@ export default function Roles() {
   async function toggle(r: any) {
     try {
       await post(`/hiring/admin/roles/${r.id}/${r.status === 'published' ? 'unpublish' : 'publish'}`);
-      toast(r.status === 'published' ? `${r.name} unpublished — hidden from users` : `${r.name} published — visible to users`);
+      toast(r.status === 'published' ? `${r.name} disabled — hidden from members` : `${r.name} enabled — members can register`);
       refresh();
     } catch (e) { toast((e as Error).message, 'error'); }
   }
@@ -33,9 +33,9 @@ export default function Roles() {
       actions={<Link to="/admin/roles/new" className="btn btn-primary"><Icon name="plus" size={18} /> New role</Link>}>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th style={{ width: 90 }}>Order</th><th>Role</th><th>Status</th>{paid && <th>Price</th>}<th>Validity</th><th>Registration form</th><th>Active</th><th /></tr></thead>
+          <thead><tr><th style={{ width: 90 }}>Order</th><th>Role</th><th>Enabled</th>{paid && <th>Price</th>}<th>Validity</th><th>Registration form</th><th>Active</th></tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={paid ? 8 : 7} className="muted">Loading…</td></tr>}
+            {isLoading && <tr><td colSpan={paid ? 7 : 6} className="muted">Loading…</td></tr>}
             {roles.map((r, i) => (
               <tr key={r.id} className="clickable" onClick={() => nav(`/admin/roles/${r.id}`)}>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -45,12 +45,18 @@ export default function Roles() {
                   </div>
                 </td>
                 <td><span className="role-cell"><IconTile name={r.icon ?? 'mask'} size="sm" /><span><strong>{r.name}</strong><span className="sub">/{r.slug}</span></span></span></td>
-                <td><Status status={r.status} label={r.status === 'draft' ? 'Unpublished' : undefined} /></td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  {r.status === 'archived' ? <Status status={r.status} /> : (
+                    <label className="switch" title={r.status === 'published' ? 'Enabled: members can register for this role' : 'Disabled: hidden from members'}>
+                      <input type="checkbox" checked={r.status === 'published'} onChange={() => toggle(r)} aria-label={`${r.name} ${r.status === 'published' ? 'enabled' : 'disabled'}`} /><span className="track" />
+                      <span style={{ minWidth: 70 }}>{r.status === 'published' ? 'Enabled' : 'Disabled'}</span>
+                    </label>
+                  )}
+                </td>
                 {paid && <td className="num" style={{ whiteSpace: 'nowrap' }}><strong>{money(r.feeCents, r.currency)} {r.currency}</strong><span className="sub">{r.taxRateBps ? `+ ${r.taxRateBps / 100}% ${r.taxLabel ?? 'tax'}` : 'No tax'}</span></td>}
                 <td style={{ whiteSpace: 'nowrap' }}>{validity(r.validityValue, r.validityUnit)}</td>
                 <td>{r.formName ? <>{r.formName}{!r.formPublished && <span className="sub" style={{ color: 'var(--danger)' }}>Not published</span>}</> : <span style={{ color: 'var(--danger)' }}>None assigned</span>}</td>
                 <td className="num">{r.activeCount}<span className="sub">{r.registrationCount} total</span></td>
-                <td onClick={(e) => e.stopPropagation()}><button className="btn btn-outline btn-xs" onClick={() => toggle(r)}>{r.status === 'published' ? 'Unpublish' : 'Publish'}</button></td>
               </tr>
             ))}
           </tbody>

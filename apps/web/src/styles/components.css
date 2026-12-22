@@ -107,6 +107,27 @@
 .table tbody tr.clickable { cursor: pointer; }
 .table tbody tr:hover { background: var(--sky-wash); }
 .table .sub { display: block; font-size: 14px; color: var(--text-muted); }
+.table .nowrap { white-space: nowrap; }
+.table.compact th, .table.compact td { padding-left: 12px; padding-right: 12px; }
+/* The "More" column stays in view while a wide table scrolls sideways. */
+.table .cell-more, .table .col-more { position: sticky; right: 0; z-index: 1; width: 1%; white-space: nowrap; text-align: right; background: var(--surface); box-shadow: -10px 0 10px -10px rgba(27,31,39,.2); }
+.table .col-more { background: var(--sky-wash); }
+.table tbody tr:hover .cell-more { background: var(--sky-wash); }
+/* A list that becomes a stack of cards on a phone: add class "cards" and a data-label to each cell. */
+@media (max-width: 720px) {
+  .table.cards, .table.cards tbody, .table.cards tr, .table.cards td { display: block; width: 100%; }
+  .table.cards thead { display: none; }
+  .table.cards tbody tr { position: relative; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .table.cards tbody tr:last-child { border-bottom: 0; }
+  .table.cards td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; border: 0; font-size: 16.5px; text-align: left; white-space: normal; }
+  .table.cards td[data-label]::before { content: attr(data-label); flex: none; font-size: 14.5px; color: var(--text-muted); }
+  .table.cards td.cell-main { display: block; padding: 0 0 8px; padding-right: 116px; }
+  .table.cards td.cell-more { position: absolute; top: 12px; right: 12px; width: auto; padding: 0; background: none; box-shadow: none; }
+  .table.cards .more-btn { --h: 44px; }
+  /* In a card there is room to wrap, so a long email is shown in full instead of being cut off with "…". */
+  .table.cards .person span { white-space: normal; overflow-wrap: anywhere; }
+  .table.cards td[colspan] { display: block; padding: 8px 0; }
+}
 
 /* ── Tabs ──────────────────────────────────────────────────────────────── */
 .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }

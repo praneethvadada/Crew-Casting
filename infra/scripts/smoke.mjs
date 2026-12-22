@@ -53,6 +53,16 @@ if (sitePasscode) {
 }
 const boss = await call('POST', '/auth/login', { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD });
 ok(boss.status === 200, 'admin login for settings');
+// Casting roles are off by default (nothing is deleted); the role journey below needs them switched on.
+const rolesSwitch = (castingRolesEnabled) => call('PUT', '/hiring/admin/settings', { castingRolesEnabled }, boss.data.accessToken);
+await rolesSwitch(false);
+const noRoles = await call('GET', '/hiring/roles');
+ok(noRoles.status === 200 && noRoles.data.roles.length === 0, 'casting roles off (the default): the public catalogue is empty');
+ok((await call('GET', '/hiring/settings/public')).data.settings.castingRolesEnabled === false, 'public settings report casting roles off');
+ok((await rolesSwitch(true)).status === 200 && (await call('GET', '/hiring/roles')).data.roles.length > 0, 'casting roles switched on for the role journey');
+const cfgLoaded = await call('GET', '/hiring/admin/settings', null, boss.data.accessToken);
+ok(cfgLoaded.status === 200 && !Object.keys(cfgLoaded.data.settings).some((k) => k.includes('.')), 'the settings page is not handed internal flags', Object.keys(cfgLoaded.data.settings));
+ok((await call('PUT', '/hiring/admin/settings', cfgLoaded.data.settings, boss.data.accessToken)).status === 200, 'the settings page can save everything it loads');
 const monetize = (monetizationEnabled) => call('PUT', '/hiring/admin/settings', { monetizationEnabled }, boss.data.accessToken);
 await monetize(false);
 const free = await call('GET', '/hiring/roles');
@@ -97,11 +107,20 @@ token = ref.data.accessToken;
 await sleep(500);
 const prof = await call('GET', '/accounts/me/profile', null, token);
 ok(prof.status === 200 && prof.data.form?.steps?.length === 4, 'master profile + published master form', prof.data);
-ok(Number.isInteger(prof.data.profile?.memberNo) && prof.data.profile.memberNo > 0, 'member number is assigned in the order people join', prof.data.profile);
+// The member number is the moment of joining: yyyyMMdd + mm + ss + SSS in UTC, kept as text.
+const mno = prof.data.profile?.memberNo;
+const joinedAt = typeof mno === 'string' && /^\d{15}$/.test(mno) ? Date.UTC(+mno.slice(0, 4), +mno.slice(4, 6) - 1, +mno.slice(6, 8)) : NaN;
+ok(Math.abs(Date.now() - joinedAt) < 2 * 86_400_000, 'member number is 15 digits of text: the date of joining, then minute, second and millisecond', prof.data.profile);
 const mr = await call('PUT', '/accounts/me/member-roles', { roles: [{ label: 'Actor', description: '' }, { label: 'Voice artist', description: 'Animation and commercials' }, { label: 'actor', description: '' }] }, token);
 ok(mr.status === 200 && mr.data.profile.memberRoles.length === 2 && mr.data.profile.memberRoles[1].label === 'Voice artist', 'member roles: preset + own role saved, duplicates dropped', mr.data);
 const mrBad = await call('PUT', '/accounts/me/member-roles', { roles: [{ label: '  ', description: 'x' }] }, token);
 ok([400, 422].includes(mrBad.status), 'member roles: blank role name rejected', mrBad.data);
+const tc = await call('GET', '/hiring/talent-categories', null, token);
+ok(tc.status === 200 && tc.data.categories.length >= 9 && ['single', 'multiple'].includes(tc.data.mode), 'talent categories are listed for members with a single/multiple rule', tc.data);
+const tcSave = await call('PUT', '/accounts/me/profile', { data: { talent_categories: [tc.data.categories[0].slug] } }, token);
+ok(tcSave.status === 200 && tcSave.data.profile.talentCategories.length === 1, 'member saves a talent category');
+const tcBad = await call('PUT', '/accounts/me/profile', { data: { talent_categories: ['not-a-category'] } }, token);
+ok(tcBad.status === 422, 'unknown talent category rejected', tcBad.data);
 const sharp = (await import('../../services/media-service/node_modules/sharp/lib/index.js').catch(() => import('sharp'))).default;
 // The test photo carries EXIF metadata, which must not survive in storage.
 const jpeg = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#7a5c2e' } }).withExif({ IFD0: { Copyright: 'CCS-SMOKE-EXIF', Artist: 'Test Camera' } }).jpeg().toBuffer();
@@ -125,7 +144,7 @@ const partial = await call('PUT', '/accounts/me/profile', { data: { gender: 'fem
 ok(partial.data.errors?.height, 'partial save reports field errors');
 const save = await call('PUT', '/accounts/me/profile', {
   data: {
-    first_name: 'Maya', last_name: 'Singh', date_of_birth: '1994-05-12', gender: 'female', phone: '+1 416 555 0134', email,
+    first_name: 'Maya', last_name: 'Singh', date_of_birth: '1994-05-12', gender: 'female', talent_categories: ['principals'], phone: '+1 416 555 0134', email,
     location: { city: 'Toronto', province: 'Ontario', country: 'Canada' }, height: 168, playing_age: '26–34',
     experience_level: 'experienced', union_status: ['ACTRA'], languages: ['English', 'Punjabi', 'Hindi'],
     bio: 'Maya Singh is a Toronto-based actor trained at George Brown Theatre School, with credits across independent film and episodic television.',
@@ -208,6 +227,13 @@ cookie = '';
 const admin = await call('POST', '/auth/login', { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD });
 ok(admin.status === 200 && admin.data.user.role === 'super_admin', 'admin login');
 const at = admin.data.accessToken;
+const cfgGet = await call('GET', '/hiring/admin/talent-categories', null, at);
+ok(cfgGet.status === 200 && cfgGet.data.categories.some((c) => c.slug === 'principals'), 'admin reads the talent category settings');
+ok((await call('GET', '/hiring/admin/talent-categories', null, token)).status === 403, 'members cannot read the admin category settings');
+const cfgBack = cfgGet.data.categories.map(({ slug, label, enabled }) => ({ slug, label, enabled }));
+const single = await call('PUT', '/hiring/admin/talent-categories', { mode: 'single', categories: cfgBack }, at);
+ok(single.status === 200 && single.data.mode === 'single', 'admin switches categories to single choice');
+await call('PUT', '/hiring/admin/talent-categories', { mode: cfgGet.data.mode, categories: cfgBack }, at);
 const stats = await call('GET', '/hiring/admin/stats', null, at);
 ok(stats.status === 200 && stats.data.byRole.length >= 8, 'admin dashboard stats');
 const rev = await call('GET', '/payments/admin/payments/stats', null, at);
@@ -323,5 +349,43 @@ await call('POST', `/hiring/admin/registrations/${fr.id}/verify`, { approve: tru
 const approved = (await call('GET', `/hiring/me/registrations/${fr.id}`, null, token)).data.registration;
 ok(approved.status === 'active' && approved.expiresAt, 'approved free registration becomes active', approved.status);
 await call('POST', `/hiring/admin/roles/${freeRole.id}/archive`, {}, at);
+
+// ── Casting roles off again (the shipped default): talent are found by Master Profile and category ──
+ok((await rolesSwitch(false)).status === 200, 'casting roles switched off again');
+ok((await call('GET', '/hiring/roles', null, token)).data.roles.length === 0, 'member sees no casting roles');
+const offRole = (await call('GET', '/hiring/admin/roles', null, at)).data.roles[0];
+ok((await call('GET', `/hiring/roles/${offRole.slug}`, null, token)).status === 404, 'a role page is not found while roles are off');
+ok((await call('POST', '/hiring/me/registrations', { roleId: offRole.id }, token)).status === 404, 'registering for a role is refused while roles are off');
+const byCat = await call('GET', '/hiring/admin/talent?category=principals', null, at);
+const found = byCat.data.items?.find((t) => t.userId === talentId);
+ok(byCat.status === 200 && found && found.roles.length === 0 && found.categories.some((c) => c.slug === 'principals'), 'talent search by category finds a member with a complete profile and no role registration', byCat.data);
+const offCat = await call('GET', '/hiring/admin/talent?category=animal-wrangler', null, at);
+ok(offCat.status === 200 && !offCat.data.items.some((t) => t.userId === talentId), 'talent search does not match a category the member did not choose');
+const catStats = await call('GET', '/accounts/admin/stats', null, at);
+ok(catStats.status === 200 && catStats.data.byCategory.some((c) => c.slug === 'principals' && c.n >= 1), 'admin statistics count completed profiles per category', catStats.data);
+
+// ── Notes about a user: administrators only, text only, never in the audit log ──
+const notesUrl = `/auth/admin/users/${talentId}/notes`;
+ok((await call('GET', notesUrl, null, token)).status === 403, 'a member cannot read notes about anyone');
+ok((await call('POST', notesUrl, { title: 'Sneaky', body: [] }, token)).status === 403, 'a member cannot write a note');
+const noteTitle = `Smoke note ${Date.now()}`;
+const nn = await call('POST', notesUrl, { title: noteTitle, body: [
+  { type: 'heading', text: 'Call summary' }, { type: 'paragraph', text: 'Asked about headshots.' },
+  { type: 'bullets', text: '- send the forms\n- check the headshot' }, { type: 'paragraph', text: '   ' },
+] }, at);
+ok(nn.status === 201 && nn.data.note.title === noteTitle && nn.data.note.body.length === 3 && nn.data.note.body[2].text === 'send the forms\ncheck the headshot' && nn.data.note.createdBy?.name,
+  'admin adds a note: title, heading, paragraph and bulleted list (empty block dropped)', nn.data);
+ok((await call('POST', notesUrl, { title: 'With a picture', body: [{ type: 'image', text: 'http://example.com/a.png' }] }, at)).status === 422, 'a note cannot hold an image or any other media block');
+ok((await call('POST', notesUrl, { title: '  ', body: [] }, at)).status === 422, 'a note needs a title');
+const withCount = (await call('GET', `/auth/admin/users?q=${encodeURIComponent(signup.data.user.email)}&role=talent`, null, at)).data.items.find((u) => u.id === talentId);
+ok(withCount?.noteCount === 1, 'the users list shows how many notes a user has', withCount);
+const upd = await call('PUT', `${notesUrl}/${nn.data.note.id}`, { title: `${noteTitle} (updated)`, body: [{ type: 'numbered', text: '1. one\n2. two' }] }, at);
+ok(upd.status === 200 && upd.data.note.edited === true && upd.data.note.body[0].text === 'one\ntwo', 'admin edits a note and it is marked as edited', upd.data);
+const lst = await call('GET', notesUrl, null, at);
+ok(lst.status === 200 && lst.data.notes.length === 1 && lst.data.notes[0].title === `${noteTitle} (updated)`, 'the notes of a user are listed', lst.data);
+const noteLog = (await call('GET', '/auth/admin/audit?pageSize=40', null, at)).data.items.filter((x) => x.subject_user_id === talentId && String(x.action).startsWith('admin.note'));
+ok(noteLog.some((x) => x.action === 'admin.note_created') && noteLog.some((x) => x.action === 'admin.note_updated') && !JSON.stringify(noteLog).includes('Call summary') && !JSON.stringify(noteLog).includes(noteTitle),
+  'the audit log records who wrote and changed a note, never what it says', noteLog);
+ok((await call('DELETE', `${notesUrl}/${nn.data.note.id}`, null, at)).status === 200 && (await call('GET', notesUrl, null, at)).data.notes.length === 0, 'admin deletes a note');
 
 console.log(`\nAll ${passed} checks passed.`);

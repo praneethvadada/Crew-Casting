@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { useDocumentTitle } from '../../lib/hooks';
@@ -82,6 +83,85 @@ export function Drawer({ open, onClose, title, eyebrow, children, actions }: { o
         </header>
         <div className="content">{children}</div>
       </aside>
+    </>
+  );
+}
+
+export interface MenuItem { key: string; label: ReactNode; icon?: string; count?: number; danger?: boolean; onSelect: () => void }
+
+/**
+ * A "More" button that opens a dropdown. The menu is drawn on top of the page (not inside the table
+ * row), so a table that scrolls sideways never clips it; it flips upward near the bottom of the
+ * screen, and on a phone it opens as a sheet from the bottom with larger touch targets.
+ */
+export function MoreMenu({ items, label = 'More', ariaLabel }: { items: MenuItem[]; label?: string; ariaLabel?: string }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ sheet: boolean; top?: number; bottom?: number; left?: number } | null>(null);
+  const close = useCallback((refocus = false) => { setAt(null); if (refocus) button.current?.focus(); }, []);
+
+  function toggle(e: ReactMouseEvent) {
+    e.stopPropagation();
+    if (at) return close();
+    if (window.matchMedia('(max-width: 720px)').matches) return setAt({ sheet: true });
+    const r = button.current!.getBoundingClientRect();
+    const width = 248, height = items.length * 48 + 20;
+    const left = Math.min(Math.max(8, r.right - width), window.innerWidth - width - 8);
+    const room = window.innerHeight - r.bottom;
+    setAt(room >= height + 12 || room >= r.top ? { sheet: false, top: r.bottom + 6, left } : { sheet: false, bottom: window.innerHeight - r.top + 6, left });
+  }
+
+  useEffect(() => {
+    if (!at) return;
+    const away = (e: Event) => { if (!menu.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close(); };
+    const hide = () => close();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); } };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    window.addEventListener('resize', hide);
+    window.addEventListener('scroll', hide, true);
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+      window.removeEventListener('resize', hide);
+      window.removeEventListener('scroll', hide, true);
+    };
+  }, [at, close]);
+
+  /** Arrow keys, Home and End move between the items. */
+  function onMenuKey(e: ReactKeyboardEvent) {
+    const els = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const i = els.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); els[(n + els.length) % els.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(els.length - 1);
+    else if (e.key === 'Tab') close();
+  }
+
+  return (
+    <>
+      <button ref={button} type="button" className="btn btn-outline btn-xs more-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={ariaLabel} onClick={toggle}>
+        {label} <Icon name="chevronDown" size={16} />
+      </button>
+      {at && createPortal(
+        <>
+          {at.sheet && <div className="more-backdrop" onClick={() => close()} />}
+          <div ref={menu} role="menu" className={`more-pop ${at.sheet ? 'sheet' : ''}`} onKeyDown={onMenuKey} onClick={(e) => e.stopPropagation()}
+            style={at.sheet ? undefined : { top: at.top, bottom: at.bottom, left: at.left }}>
+            {items.map((it) => (
+              <button key={it.key} type="button" role="menuitem" className={it.danger ? 'danger' : ''} onClick={() => { close(); it.onSelect(); }}>
+                {it.icon && <Icon name={it.icon} size={20} />}
+                <span>{it.label}</span>
+                {it.count ? <span className="more-count">{it.count}</span> : null}
+              </button>
+            ))}
+          </div>
+        </>,
+        document.body,
+      )}
     </>
   );
 }

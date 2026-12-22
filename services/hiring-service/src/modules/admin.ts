@@ -9,8 +9,15 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   allowNewRegistrations: true,
   /** Off by default: no prices are shown anywhere and every registration is free. */
   monetizationEnabled: false,
-  castingVisibilityNotice: 'Your casting profile is visible to verified casting professionals while at least one role registration is active.',
+  /** Off by default: casting roles, role registration forms, registrations and payments are hidden everywhere. Members only complete the Master Profile and choose categories. */
+  castingRolesEnabled: false,
+  castingVisibilityNotice: 'Your casting profile is visible to verified casting professionals once your Master Profile is complete. You can withdraw your consent at any time in Settings and privacy.',
 };
+
+export async function isRolesEnabled(db: Db): Promise<boolean> {
+  const row = (await db.query(`SELECT value FROM settings WHERE key = 'castingRolesEnabled'`)).rows[0];
+  return row?.value === true;
+}
 
 export async function isMonetized(db: Db): Promise<boolean> {
   const row = (await db.query(`SELECT value FROM settings WHERE key = 'monetizationEnabled'`)).rows[0];
@@ -58,7 +65,10 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db) {
   app.get('/admin/settings', async (req) => {
     requireAdmin(req);
     const rows = (await db.query('SELECT key, value FROM settings')).rows;
-    return { settings: { ...DEFAULT_SETTINGS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) } };
+    // Internal flags (such as one-time migration markers) are not settings an administrator edits, so they are not listed;
+    // the Settings page saves everything it loads and PUT only accepts plain setting names.
+    const editable = rows.filter((r) => /^[a-zA-Z]+$/.test(r.key));
+    return { settings: { ...DEFAULT_SETTINGS, ...Object.fromEntries(editable.map((r) => [r.key, r.value])) } };
   });
 
   app.put('/admin/settings', async (req) => {
@@ -72,9 +82,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db) {
   });
 
   app.get('/settings/public', async () => {
-    const rows = (await db.query(`SELECT key, value FROM settings WHERE key IN ('supportEmail','castingVisibilityNotice','allowNewRegistrations','monetizationEnabled')`)).rows;
+    const rows = (await db.query(`SELECT key, value FROM settings WHERE key IN ('supportEmail','castingVisibilityNotice','allowNewRegistrations','monetizationEnabled','castingRolesEnabled')`)).rows;
     const all = { ...DEFAULT_SETTINGS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
-    return { settings: { supportEmail: all.supportEmail, castingVisibilityNotice: all.castingVisibilityNotice, allowNewRegistrations: all.allowNewRegistrations, monetizationEnabled: all.monetizationEnabled === true } };
+    return { settings: { supportEmail: all.supportEmail, castingVisibilityNotice: all.castingVisibilityNotice, allowNewRegistrations: all.allowNewRegistrations, monetizationEnabled: all.monetizationEnabled === true, castingRolesEnabled: all.castingRolesEnabled === true } };
   });
 
   app.get('/admin/audit', async (req) => {

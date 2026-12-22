@@ -5,7 +5,7 @@ import {
   type Db, type EventBus,
 } from '@ccs/shared';
 import { projectForViewer } from '@ccs/shared/form-engine';
-import { masterForm, projectColumns, validateProfile, type Clients } from './profile.js';
+import { categoryConfig, categoryProblem, masterForm, projectColumns, validateProfile, type Clients } from './profile.js';
 
 export interface Deps extends Clients { db: Db; bus: EventBus }
 
@@ -31,6 +31,7 @@ function profileDto(p: any) {
     emailVerified: p.email_verified,
     memberNo: p.member_no,
     memberRoles: p.member_roles ?? [],
+    talentCategories: p.talent_categories ?? [],
     createdAt: p.created_at,
     updatedAt: p.updated_at,
   };
@@ -87,15 +88,20 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
     const merged = { ...current.data, ...body.data };
     const result = await validateProfile(deps, auth, form, merged, 'partial', body.stepKey);
     const cols = projectColumns(result.clean);
+    if (body.data.talent_categories !== undefined) {
+      const problem = categoryProblem(await categoryConfig(deps), cols.talent_categories, current.talent_categories ?? []);
+      if (problem) throw new AppError('VALIDATION_FAILED', problem, { fields: { talent_categories: problem } });
+    }
     const updated = (
       await db.query(
         `UPDATE profiles SET data = $2, form_version_id = $3, completion = $4,
            first_name = COALESCE($5, first_name), last_name = COALESCE($6, last_name), display_name = $7,
            date_of_birth = $8, gender = $9, phone = $10, city = $11, province = $12, country = $13, headshot_asset_id = $14,
+           talent_categories = $15,
            updated_at = now()
          WHERE user_id = $1 RETURNING *`,
         [auth.userId, result.clean, form.versionId, result.completion, cols.first_name, cols.last_name, cols.display_name,
-          cols.date_of_birth, cols.gender, cols.phone, cols.city, cols.province, cols.country, cols.headshot_asset_id],
+          cols.date_of_birth, cols.gender, cols.phone, cols.city, cols.province, cols.country, cols.headshot_asset_id, cols.talent_categories],
       )
     ).rows[0];
     return { profile: profileDto(updated), errors: result.errors };
@@ -249,7 +255,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
       count(*) FILTER (WHERE completion < 50)::int AS under_half
       FROM profiles`)).rows[0];
     const openRequests = (await db.query(`SELECT count(*)::int AS n FROM data_requests WHERE status IN ('received','in_progress')`)).rows[0].n;
-    return { profiles: r, openPrivacyRequests: openRequests };
+    // Completed Master Profiles per talent category (a person counts once for each category they chose).
+    const byCategory = (await db.query(
+      `SELECT c AS slug, count(*)::int AS n FROM profiles, unnest(talent_categories) AS c WHERE completed_at IS NOT NULL GROUP BY c ORDER BY n DESC`,
+    )).rows;
+    return { profiles: r, byCategory, openPrivacyRequests: openRequests };
   });
 
   app.get('/admin/legal', async (req) => {
@@ -336,26 +346,70 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
         [b.userIds],
       )).rows.map((r) => r.user_id as string)
       : []);
-    return {
-      profiles: rows.map((p) => ({
-        castingVisible: !withdrawn.has(p.user_id),
-        userId: p.user_id,
-        name: p.display_name || `${p.first_name} ${p.last_name}`.trim(),
-        firstName: p.first_name,
-        lastName: p.last_name,
-        age: age(p.date_of_birth),
-        gender: p.gender,
-        city: p.city,
-        province: p.province,
-        country: p.country,
-        headshotAssetId: p.headshot_asset_id,
-        completion: p.completion,
-        // Contact details and restricted fields never leave for casting viewers.
-        email: b.viewer === 'casting' ? undefined : p.email,
-        phone: b.viewer === 'casting' ? undefined : p.phone,
-        data: form ? projectForViewer(form, p.data, b.viewer) : {},
-      })),
-      form,
-    };
+    return { profiles: rows.map((p) => summary(p, b.viewer, form, withdrawn)), form };
   });
+
+  /**
+   * Talent search without role registrations: everyone whose Master Profile is complete,
+   * filtered by category, place, gender and age. Casting viewers never see people who
+   * withdrew their casting-visibility consent.
+   */
+  app.post('/internal/profiles/search', async (req) => {
+    const b = parse(z.object({
+      viewer: z.enum(['admin', 'casting']).default('casting'),
+      q: z.string().max(100).optional(), category: z.string().max(60).optional(),
+      city: z.string().max(80).optional(), province: z.string().max(80).optional(), gender: z.string().max(40).optional(),
+      ageMin: z.number().int().min(0).max(120).optional(), ageMax: z.number().int().min(0).max(120).optional(),
+      limit: z.number().int().min(1).max(100).default(24), offset: z.number().int().min(0).default(0),
+    }), req.body);
+    const visibilityDoc = (await db.query(`SELECT 1 FROM legal_documents WHERE type = 'casting_visibility' AND status = 'published' LIMIT 1`)).rowCount;
+    const where: string[] = ['p.completed_at IS NOT NULL'];
+    const params: unknown[] = [];
+    const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('$$', `$${params.length}`)); };
+    if (b.q?.trim()) add(`(p.first_name || ' ' || p.last_name || ' ' || coalesce(p.display_name,'') || ' ' || coalesce(p.city,'')) ILIKE $$`, `%${b.q.trim().replace(/[%_\\]/g, '')}%`);
+    if (b.category) add('$$ = ANY(p.talent_categories)', b.category);
+    if (b.city) add('lower(p.city) = lower($$)', b.city);
+    if (b.province) add('lower(p.province) = lower($$)', b.province);
+    if (b.gender) add('lower(p.gender) = lower($$)', b.gender);
+    if (b.ageMin != null) add(`p.date_of_birth <= (current_date - ($$::int * interval '1 year'))::date`, b.ageMin);
+    if (b.ageMax != null) add(`p.date_of_birth > (current_date - (($$::int + 1) * interval '1 year'))::date`, b.ageMax);
+    if (b.viewer === 'casting' && visibilityDoc) {
+      where.push(`EXISTS (SELECT 1 FROM consents c WHERE c.user_id = p.user_id AND c.document_type = 'casting_visibility' AND c.withdrawn_at IS NULL)`);
+    }
+    const w = where.join(' AND ');
+    const total = (await db.query(`SELECT count(*)::int AS n FROM profiles p WHERE ${w}`, params)).rows[0].n as number;
+    const rows = (await db.query(
+      `SELECT p.* FROM profiles p WHERE ${w} ORDER BY lower(coalesce(nullif(p.display_name, ''), p.first_name || ' ' || p.last_name)), p.user_id LIMIT ${b.limit} OFFSET ${b.offset}`, params,
+    )).rows;
+    const ids = rows.map((r) => r.user_id as string);
+    const withdrawn = new Set(visibilityDoc && ids.length
+      ? (await db.query(
+        `SELECT u AS user_id FROM unnest($1::uuid[]) u WHERE NOT EXISTS (SELECT 1 FROM consents c WHERE c.user_id = u AND c.document_type = 'casting_visibility' AND c.withdrawn_at IS NULL)`, [ids],
+      )).rows.map((r) => r.user_id as string)
+      : []);
+    return { total, profiles: rows.map((p) => summary(p, b.viewer, null, withdrawn)) };
+  });
+}
+
+/** What other services get to know about a profile. Contact details and restricted fields never leave for casting viewers. */
+function summary(p: any, viewer: 'owner' | 'admin' | 'casting', form: import('@ccs/shared/form-engine').FormSnapshot | null, withdrawn: Set<string>) {
+  return {
+    castingVisible: !withdrawn.has(p.user_id),
+    userId: p.user_id,
+    name: p.display_name || `${p.first_name} ${p.last_name}`.trim(),
+    firstName: p.first_name,
+    lastName: p.last_name,
+    age: age(p.date_of_birth),
+    gender: p.gender,
+    city: p.city,
+    province: p.province,
+    country: p.country,
+    headshotAssetId: p.headshot_asset_id,
+    talentCategories: p.talent_categories ?? [],
+    completion: p.completion,
+    completedAt: p.completed_at,
+    email: viewer === 'casting' ? undefined : p.email,
+    phone: viewer === 'casting' ? undefined : p.phone,
+    data: form ? projectForViewer(form, p.data, viewer) : {},
+  };
 }

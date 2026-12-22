@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { get, post } from '../../lib/api';
 import { dateTime } from '../../lib/format';
+import { useCastingRoles } from '../../lib/features';
 import { AdminPage } from './kit';
 
 const SOURCES = [
@@ -13,6 +14,7 @@ const SOURCES = [
 ];
 
 export default function Audit() {
+  const { on: rolesOn } = useCastingRoles();
   const [src, setSrc] = useState(SOURCES[0]);
   const [open, setOpen] = useState<number | null>(null);
   const { data, isLoading } = useQuery({
@@ -26,7 +28,7 @@ export default function Audit() {
     },
   });
   return (
-    <AdminPage title="Audit log" intro="Tamper-evident record of sensitive actions: sign-ins, profile and restricted-document access, role, pricing and form changes, registration and payment actions. Entries are hash-chained and cannot be edited.">
+    <AdminPage title="Audit log" intro={rolesOn ? 'Tamper-evident record of sensitive actions: sign-ins, profile and restricted-document access, role, pricing and form changes, registration and payment actions. Entries are hash-chained and cannot be edited.' : 'Tamper-evident record of sensitive actions: sign-ins, profile and restricted-document access, form changes and privacy requests. Entries are hash-chained and cannot be edited.'}>
       <div className="tabs" style={{ marginBottom: 20 }}>{SOURCES.map((s) => <button key={s.key} className={src.key === s.key ? 'on' : ''} onClick={() => { setSrc(s); setOpen(null); }}>{s.label}</button>)}</div>
       <div className="table-wrap">
         <table className="table">

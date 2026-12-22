@@ -7,7 +7,7 @@ import {
 import { completion, validateSubmission, type FormSnapshot, type MediaInfo } from '@ccs/shared/form-engine';
 import { publishedSnapshot, versionSnapshot } from './forms-repo.js';
 import { activate, effectiveStatus, transition } from './lifecycle.js';
-import { isMonetized } from './admin.js';
+import { isMonetized, isRolesEnabled } from './admin.js';
 import { publicRoleDto, roleDto } from './roles.js';
 import { config } from '../config.js';
 
@@ -100,6 +100,7 @@ export function registerRegistrationRoutes(app: FastifyInstance, db: Db, bus: Ev
 
   app.post('/me/registrations', async (req, reply) => {
     const auth = requireAuth(req);
+    if (!(await isRolesEnabled(db))) throw notFound('Casting role');
     const { roleId } = parse(z.object({ roleId: z.string().uuid() }), req.body);
     const role = (await db.query(`SELECT * FROM roles WHERE id = $1 AND status = 'published'`, [roleId])).rows[0];
     if (!role) throw notFound('Casting role');

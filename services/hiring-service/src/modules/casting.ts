@@ -4,6 +4,8 @@ import { fieldIndex, projectForViewer, richTextToPlain, type FormSnapshot } from
 import { versionSnapshot } from './forms-repo.js';
 import { collectMedia, type Clients } from './registrations.js';
 import { effectiveStatus } from './lifecycle.js';
+import { loadCategories } from './talent-categories.js';
+import { isRolesEnabled } from './admin.js';
 
 const ACTIVE = `g.status IN ('active','expiring_soon') AND (g.expires_at IS NULL OR g.expires_at > now())`;
 const STAFF = ['admin', 'super_admin', 'casting'] as const;
@@ -22,8 +24,11 @@ export function registerCastingRoutes(app: FastifyInstance, db: Db, c: Clients) 
     const { profiles, form: masterForm } = await c.account.post<{ profiles: any[]; form: FormSnapshot | null }>('/internal/profiles/batch', { userIds: [userId], viewer: projection });
     const profile = profiles[0];
     if (!profile) throw notFound('Profile');
+    const catLabels = new Map((await loadCategories(db)).categories.map((x) => [x.slug, x.label]));
+    profile.talentCategoryLabels = (profile.talentCategories ?? []).map((x: string) => catLabels.get(x) ?? x);
 
-    const regs = (await db.query(
+    const rolesOn = await isRolesEnabled(db);
+    const regs = !rolesOn ? [] : (await db.query(
       `SELECT g.*, r.name AS role_name, r.slug AS role_slug, r.cover_image_url, r.expiring_soon_days FROM registrations g JOIN roles r ON r.id = g.role_id
        WHERE g.user_id = $1 ${projection === 'casting' ? `AND ${ACTIVE}` : ''} ORDER BY g.activated_at NULLS LAST`, [userId],
     )).rows;
@@ -46,7 +51,7 @@ export function registerCastingRoutes(app: FastifyInstance, db: Db, c: Clients) 
       ids: [...mediaIds], audience: projection, requesterId: requester.userId, ownerId: userId,
     });
     return {
-      profile: { ...profile, answers: masterForm ? describeAnswers(masterForm, profile.data) : [] },
+      profile: { ...profile, answers: masterForm ? describeAnswers(masterForm, profile.data, catLabels) : [] },
       roles,
       media: assets,
       audience: projection,
@@ -64,6 +69,32 @@ export function registerCastingRoutes(app: FastifyInstance, db: Db, c: Clients) 
     const staff = requireRole(req, STAFF);
     const q = req.query as Record<string, string>;
     const { page, pageSize, offset } = pagination(q);
+    const catLabels = new Map((await loadCategories(db)).categories.map((x) => [x.slug, x.label]));
+    const itemOf = (p: any, roles: unknown[], headUrl: Map<string, string | undefined>) => ({
+      userId: p.userId, castingVisible: p.castingVisible !== false, name: p.name, age: p.age, gender: p.gender, city: p.city, province: p.province,
+      categories: (p.talentCategories ?? []).map((x: string) => ({ slug: x, label: catLabels.get(x) ?? x })),
+      headshotUrl: headUrl.get(p.headshotAssetId) ?? null, roles,
+    });
+    const headshots = async (items: any[]) => {
+      const heads = items.map((p) => p.headshotAssetId).filter(Boolean);
+      const { assets } = heads.length
+        ? await c.media.post<{ assets: ResolvedAsset[] }>('/internal/assets/resolve', { ids: heads, audience: 'casting', requesterId: staff.userId })
+        : { assets: [] as ResolvedAsset[] };
+      return new Map(assets.map((a) => [a.id, a.variants?.medium ?? a.url]));
+    };
+
+    // Casting roles off: talent are found by their Master Profile and categories, not by a role registration.
+    if (!(await isRolesEnabled(db))) {
+      const num = (v?: string) => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Math.min(120, Math.max(0, Math.trunc(Number(v)))) : undefined);
+      const found = await c.account.post<{ total: number; profiles: any[] }>('/internal/profiles/search', {
+        viewer: staff.role === 'casting' ? 'casting' : 'admin',
+        q: q.q || undefined, category: q.category || undefined, city: q.city || undefined, province: q.province || undefined, gender: q.gender || undefined,
+        ageMin: num(q.ageMin), ageMax: num(q.ageMax), limit: pageSize, offset,
+      });
+      const headUrl = await headshots(found.profiles);
+      return { items: found.profiles.map((p) => itemOf(p, [], headUrl)), total: found.total, page, pageSize };
+    }
+
     const params: unknown[] = [];
     let roleFilter = '';
     if (q.roleId) { params.push(q.roleId); roleFilter = `AND g.role_id = $${params.length}`; }
@@ -81,32 +112,27 @@ export function registerCastingRoutes(app: FastifyInstance, db: Db, c: Clients) 
       (!q.city || (p.city ?? '').toLowerCase() === q.city.toLowerCase()) &&
       (!q.province || (p.province ?? '').toLowerCase() === q.province.toLowerCase()) &&
       (!q.gender || (p.gender ?? '').toLowerCase() === q.gender.toLowerCase()) &&
+      (!q.category || (p.talentCategories ?? []).includes(q.category)) &&
       (!q.ageMin || (p.age != null && p.age >= Number(q.ageMin))) &&
       (!q.ageMax || (p.age != null && p.age <= Number(q.ageMax))),
     );
     const byUser = new Map(regs.map((r) => [r.user_id, r.roles]));
     const pageItems = filtered.sort((a, b) => a.name.localeCompare(b.name)).slice(offset, offset + pageSize);
-    const heads = pageItems.map((p) => p.headshotAssetId).filter(Boolean);
-    const { assets } = heads.length
-      ? await c.media.post<{ assets: ResolvedAsset[] }>('/internal/assets/resolve', { ids: heads, audience: 'casting', requesterId: staff.userId })
-      : { assets: [] as ResolvedAsset[] };
-    const headUrl = new Map(assets.map((a) => [a.id, a.variants?.medium ?? a.url]));
-    return {
-      items: pageItems.map((p) => ({ userId: p.userId, castingVisible: p.castingVisible !== false, name: p.name, age: p.age, gender: p.gender, city: p.city, province: p.province, headshotUrl: headUrl.get(p.headshotAssetId) ?? null, roles: byUser.get(p.userId) ?? [] })),
-      total: filtered.length, page, pageSize,
-    };
+    const headUrl = await headshots(pageItems);
+    return { items: pageItems.map((p) => itemOf(p, byUser.get(p.userId) ?? [], headUrl)), total: filtered.length, page, pageSize };
   });
 
   app.get('/admin/talent/:userId', async (req) => {
     const staff = requireRole(req, STAFF);
     const { userId } = req.params as { userId: string };
     const audience = staff.role === 'casting' ? 'casting' : 'admin';
-    if (audience === 'casting') {
+    const rolesOn = await isRolesEnabled(db);
+    if (audience === 'casting' && rolesOn) {
       const active = await db.query(`SELECT 1 FROM registrations g WHERE g.user_id = $1 AND ${ACTIVE}`, [userId]);
       if (!active.rowCount) throw notFound('Talent profile');
     }
     const result = await composeProfile(userId, audience, staff);
-    if (audience === 'casting' && result.profile.castingVisible === false) throw notFound('Talent profile');
+    if (audience === 'casting' && (result.profile.castingVisible === false || (!rolesOn && !result.profile.completedAt))) throw notFound('Talent profile');
     await audit(db, { actorId: staff.userId, actorRole: staff.role, action: 'casting.profile_accessed', entityType: 'profile', entityId: userId, subjectUserId: userId, ip: clientIp(req), requestId: req.id });
     return result;
   });
@@ -114,14 +140,14 @@ export function registerCastingRoutes(app: FastifyInstance, db: Db, c: Clients) 
 }
 
 /** Human-readable label/value pairs for rendering a profile without the form UI. */
-export function describeAnswers(form: FormSnapshot, data: Record<string, unknown>) {
+export function describeAnswers(form: FormSnapshot, data: Record<string, unknown>, categoryLabels?: Map<string, string>) {
   const idx = fieldIndex(form);
   const out: { key: string; label: string; type: string; section: string; value: unknown; display: string }[] = [];
   for (const step of form.steps) for (const sec of step.sections) for (const f of sec.fields) {
     const v = data[f.key];
     if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) continue;
     const field = idx.get(f.key)!;
-    const opt = (x: unknown) => field.options?.find((o) => o.value === x)?.label ?? String(x);
+    const opt = (x: unknown) => (f.type === 'talent_category' ? categoryLabels?.get(String(x)) : undefined) ?? field.options?.find((o) => o.value === x)?.label ?? String(x);
     let display: string;
     if (Array.isArray(v)) display = ['image', 'images', 'video', 'videos', 'pdf', 'pdfs', 'document', 'documents', 'media'].includes(f.type) ? `${v.length} file(s)` : v.map(opt).join(', ');
     else if (typeof v === 'boolean') display = v ? 'Yes' : 'No';

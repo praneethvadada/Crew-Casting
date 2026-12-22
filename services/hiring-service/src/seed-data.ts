@@ -41,6 +41,13 @@ export const MASTER_FORM: SeedForm = {
           ],
         },
         {
+          title: 'Your category',
+          description: 'Casting teams search by category, so choose the kinds of work you do.',
+          fields: [
+            { key: 'talent_categories', type: 'talent_category', label: 'Categories', required: true, description: 'Choose the categories that describe your work.' },
+          ],
+        },
+        {
           title: 'Contact',
           description: 'Private. Contact details are never shown to casting professionals — all contact goes through Canada Casting Studio.',
           fields: [

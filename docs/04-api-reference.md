@@ -52,8 +52,12 @@ Only active when `SITE_PASSCODE` is set. While a browser is locked, every other 
 | POST | `/password/change` | User | Change password |
 | GET | `/sessions` | User | Active sessions |
 | POST | `/sessions/revoke-all` | User | Sign out everywhere |
-| GET | `/admin/users` | Admin | Search and paginate users |
-| GET | `/admin/users/:id` | Admin | User, plus the last 50 audit events about them |
+| GET | `/admin/users` | Admin | Search and paginate users. Each user also carries `noteCount`, the number of internal notes about them. |
+| GET | `/admin/users/:id` | Admin | User (with `noteCount`), plus the last 50 audit events about them |
+| GET | `/admin/users/:id/notes` | Admin | `{ notes[] }`, newest first. A note is `{ id, userId, title, body: [{ type, text }], createdAt, updatedAt, edited, createdBy: { id, name } \| null, updatedBy }`. Audited as `admin.notes_viewed`. 404 for an unknown user. |
+| POST | `/admin/users/:id/notes` | Admin | `{ title, body[] }` → 201 `{ note }`. `title` is 1 to 140 characters. `body` has up to 100 blocks `{ type: heading\|subheading\|paragraph\|bullets\|numbered, text }`, 8,000 characters each and about 60 KB in all (otherwise 400). Any other type is refused (422) and unknown keys are dropped, so a note can hold no image or file. The server tidies the text: headings on one line, pasted bullets and numbers removed from list items, empty blocks dropped. |
+| PUT | `/admin/users/:id/notes/:noteId` | Admin | Same body. Replaces the title and blocks and marks the note `edited`. 404 if the note does not belong to that user. |
+| DELETE | `/admin/users/:id/notes/:noteId` | Admin | Deletes the note for good. `{ ok: true }` |
 | PATCH | `/admin/users/:id` | Admin (role: Super) | `{ status?, role? }`. You can't change yourself. Suspending a user revokes their sessions. |
 | POST | `/admin/users` | Admin (creating an admin: Super) | Create staff `{ email, firstName, lastName, role: casting\|admin, password }` |
 | POST | `/admin/users/lookup` | Admin | `{ ids[] }` → names (used by the audit log view) |
@@ -68,7 +72,7 @@ Only active when `SITE_PASSCODE` is set. While a browser is locked, every other 
 |---|---|---|---|
 | GET | `/legal` | Public | Current published legal documents (type, version, title) |
 | GET | `/legal/:type` | Public | Full text of the current version |
-| GET | `/me/profile` | User | `{ profile, form }`: the Master Profile plus the published master form snapshot. The profile also carries `memberNo` (sequential, given in the order people join), `memberRoles` and `createdAt`. |
+| GET | `/me/profile` | User | `{ profile, form }`: the Master Profile plus the published master form snapshot. The profile also carries `memberNo` (a 15-digit string: the moment the member joined as `yyyyMMdd` + minute + second + millisecond in UTC, for example `202612221800086`; D-37), `memberRoles` and `createdAt`. |
 | PUT | `/me/profile` | User | `{ data, stepKey? }`. Partial save that returns `{ profile, errors }` and recomputes completion. |
 | PUT | `/me/member-roles` | User | `{ roles: [{ label, description }] }` (up to 6, label ≤ 60, description ≤ 1500). How the member describes themselves on their own Home page (Actor, Crew or a role of their own). Duplicates (case-insensitive) are dropped; a blank label is a validation error. Returns `{ profile }`. Separate from casting role registrations. |
 | POST | `/me/profile/submit` | User | Full validation. Sets completion to 100 and `completed_at`, and emits `ProfileCompleted`. |
@@ -80,7 +84,7 @@ Only active when `SITE_PASSCODE` is set. While a browser is locked, every other 
 | GET / POST | `/me/data-requests` | User | Privacy requests (`access`, `export`, `correction`, `deletion`); due in 30 days |
 | GET | `/me/data-export` | User | Self-service JSON export of account-service data |
 | GET | `/admin/profiles/:userId` | Admin | Profile, form and consents (the view is audited) |
-| GET | `/admin/stats` | Admin | Profile completion stats, open privacy requests |
+| GET | `/admin/stats` | Admin | Profile completion stats, `byCategory` (completed profiles per talent category), open privacy requests |
 | GET / POST | `/admin/legal` | Admin | List or create legal document versions |
 | POST | `/admin/legal/:id/publish` | Admin | Publish a version (retires the previous one of that type) |
 | GET | `/admin/data-requests` | Admin | Privacy request queue |
@@ -88,6 +92,7 @@ Only active when `SITE_PASSCODE` is set. While a browser is locked, every other 
 | POST | `/admin/notifications/broadcast` | Admin | `{ userIds?, title, body, link?, email, audienceLabel? }`. Goes to all profiles when `userIds` is omitted; the audit entry records the audience, title, body and link. |
 | GET | `/admin/audit?action=` | Admin | Account audit log (latest 200), optionally filtered by action (e.g. `admin.broadcast_sent` for announcement history) |
 | GET | `/internal/legal/current` | Internal | Current versions, used by signup |
+| POST | `/internal/profiles/search` | Internal | `{ viewer: admin\|casting, q?, category?, city?, province?, gender?, ageMin?, ageMax?, limit, offset }` → `{ total, profiles[] }`: profiles with a completed Master Profile, same summary as `batch`. For `casting`, people without a Casting Visibility consent in effect are left out. Used by talent search while casting roles are off |
 | POST | `/internal/profiles/batch` | Internal | `{ userIds[], viewer: owner\|admin\|casting }` → profile summaries (with contact details removed for casting), each with `castingVisible` (false when the Casting Visibility Consent was withdrawn), plus the master form |
 
 ## Hiring: `/api/v1/hiring`
@@ -99,14 +104,14 @@ Only active when `SITE_PASSCODE` is set. While a browser is locked, every other 
 | GET | `/roles/:slug` | Public | Role detail |
 | GET | `/roles/:slug/requirements` | Public | Requirements, plus the media list derived from the role form |
 | GET | `/forms/master` | Public | Published Master Profile form |
-| GET | `/settings/public` | Public | Support email, visibility notice, `allowNewRegistrations`, `monetizationEnabled` (default `false`). With monetization off, the public role endpoints and the talent's own registration responses carry zero or null amounts. |
+| GET | `/settings/public` | Public | Support email, visibility notice, `allowNewRegistrations`, `monetizationEnabled` (default `false`) and `castingRolesEnabled` (default `false`). With casting roles off, `GET /roles` returns an empty list and `GET /roles/:slug` and `/roles/:slug/requirements` return 404 (nothing is deleted). With monetization off, the public role endpoints and the talent's own registration responses carry zero or null amounts. |
 | GET | `/site/images` | Public | Website photograph slots (see Imagery & rights below). The current theme shows no photographs, so no page reads this. |
 
 ### Talent
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET | `/me/registrations` | User | My registrations (with the effective status) |
-| POST | `/me/registrations` | User | `{ roleId }`. Starts a draft, or returns the existing one. **Returns 422 `profile_incomplete` if the Master Profile is under 100%.** |
+| POST | `/me/registrations` | User | `{ roleId }`. Starts a draft, or returns the existing one. **Returns 404 while casting roles are switched off.** **Returns 422 `profile_incomplete` if the Master Profile is under 100%.** |
 | GET | `/me/registrations/:id` | User | Registration, form snapshot, history, paid periods |
 | PUT | `/me/registrations/:id` | User | `{ data, stepKey? }`. Partial save with validation (`$role` context). |
 | POST | `/me/registrations/:id/submit` | User | Full validation, then moves to `form_completed` |
@@ -153,6 +158,18 @@ All step, section and field mutations require the target to belong to a **draft*
 | POST | `/admin/roles/:id/publish` · `/unpublish` · `/archive` | Admin | Status changes. Publishing requires an attached, published form. Roles are archived, never deleted. |
 | PUT | `/admin/roles/order` | Admin | `{ ids[] }` sets the display order |
 
+The admin Casting roles list shows publish/unpublish as an **Enabled / Disabled** switch. Disabled roles are hidden from members and cannot be registered for; people already registered keep their registration.
+
+### Talent categories
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/talent-categories` | Any signed-in user | Enabled categories `{ slug, label }[]` and `mode` (`single` or `multiple`); what the Master Profile picker shows |
+| GET | `/admin/talent-categories` | Admin | All categories (with `enabled`, `sortOrder`) and `mode` |
+| PUT | `/admin/talent-categories` | Admin | `{ mode, categories: [{ slug?, label, enabled }] }` in display order. New labels get a slug; nothing is deleted (turn off instead). Needs at least one enabled category and unique names. |
+| GET | `/internal/talent-categories` | Service key | Same as the admin read, used by the account service to validate answers |
+
+`PUT /accounts/me/profile` with `talent_categories: string[]` is rejected (422) when a slug is unknown or disabled (unless the member already had it) or when `mode` is `single` and more than one is sent. `GET /admin/talent` accepts `category=<slug>` and returns `categories` on each item.
+
 ### Admin: registrations, casting, messages, settings
 | Method | Path | Access | Purpose |
 |---|---|---|---|
@@ -160,14 +177,14 @@ All step, section and field mutations require the target to belong to a **draft*
 | GET | `/admin/registrations/:id` | Admin | Detail with form, history and periods (the view is audited) |
 | POST | `/admin/registrations/:id/verify` | Admin | `{ approve, note? }`. Approve activates; returning it sends it back to `form_completed` and notifies the talent. |
 | POST | `/admin/registrations/:id/status` | Admin | `{ status: cancelled\|active\|expired, note, expiresAt? }`. Manual override. |
-| GET | `/admin/talent` | Staff | Items include `castingVisible`; casting professionals never see talent who withdrew casting consent. Search people with an active registration: `q`, `roleId`, `city`, `province`, `gender`, `ageMin`, `ageMax` |
-| GET | `/admin/talent/:userId` | Staff | Composed casting profile (projected for the viewer) |
+| GET | `/admin/talent` | Staff | Items include `castingVisible`; casting professionals never see talent who withdrew casting consent. Casting roles **on**: people with an active registration (`roleId` filters by role). Casting roles **off** (default): people with a completed Master Profile, found through the account service, with `roles: []`; casting professionals also need the Casting Visibility consent in effect. Filters: `q`, `roleId`, `category`, `city`, `province`, `gender`, `ageMin`, `ageMax` (ages clamped to 0 to 120) |
+| GET | `/admin/talent/:userId` | Staff | Composed casting profile (projected for the viewer), with `profile.talentCategoryLabels`. Casting professionals need an active registration (roles on) or a completed, casting-visible profile (roles off); no role dossiers while roles are off |
 | GET / POST | `/admin/threads` | Staff | Inbox; start a thread with a talent |
 | GET | `/admin/threads/:id` | Staff | Thread |
 | POST | `/admin/threads/:id/messages` · `/close` | Staff | Reply, or close the conversation (audited). A reply from either side reopens it. |
 | GET | `/admin/audiences/role/:roleId` | Admin | `{ userIds }` of talent with an active registration for the role (announcement audience) |
 | GET | `/admin/stats` | Admin | Registrations by status and role, expiring counts, 30-day series |
-| GET / PUT | `/admin/settings` | Admin | Platform settings (key/value) |
+| GET / PUT | `/admin/settings` | Admin | Platform settings (key/value). `castingRolesEnabled` (default `false`) is the master switch for casting roles; `monetizationEnabled` only matters while it is on. `GET` lists plain setting names only (internal flags are not returned) so the Settings page can save everything it loads |
 | GET | `/admin/audit` | Admin | Hiring audit log |
 
 ### Admin: imagery & rights

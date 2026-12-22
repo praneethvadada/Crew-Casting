@@ -3,10 +3,11 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Lockup, Logo } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
-import { ErrorNote, Spinner } from '../../components/ui';
+import { ErrorNote, PasswordInput, Spinner } from '../../components/ui';
 import { ApiError, get, post } from '../../lib/api';
 import { isStaff, useAuth } from '../../lib/auth';
 import { useDocumentTitle } from '../../lib/hooks';
+import { useCastingRoles } from '../../lib/features';
 import { useMonetization } from '../../lib/monetization';
 
 /**
@@ -42,7 +43,7 @@ export function TextField({ label, error, hint, ...rest }: { label: string; erro
   return (
     <label className={`field ${error ? 'invalid' : ''}`}>
       <span className="field-label">{label}</span>
-      <input className="input" {...rest} aria-invalid={!!error} />
+      {rest.type === 'password' ? <PasswordInput {...rest} aria-invalid={!!error} /> : <input className="input" {...rest} aria-invalid={!!error} />}
       {hint && !error && <span className="field-help">{hint}</span>}
       {error && <span className="field-error">{error}</span>}
     </label>
@@ -90,6 +91,7 @@ export function Login({ admin = false }: { admin?: boolean }) {
 
 export function Signup() {
   const { on: paid } = useMonetization();
+  const { on: rolesOn } = useCastingRoles();
   useDocumentTitle('Create your casting profile');
   const { signup } = useAuth();
   const nav = useNavigate();
@@ -119,11 +121,15 @@ export function Signup() {
   return (
     <AuthFrame
       eyebrow="Your casting identity"
-      statement={<>Build it once. <em>Take it to every role.</em></>}
-      notes={[
+      statement={rolesOn ? <>Build it once. <em>Take it to every role.</em></> : <>Build it once. <em>Be found by category.</em></>}
+      notes={rolesOn ? [
         ['Complete your Master Profile', 'Saved as you go — finish it across as many visits as you need.'],
         ['Register as a casting role', 'Add only what that role asks for: its requirements and media.'],
         paid ? ['Review and pay', 'Each role has its own fee and validity, shown before you pay.'] : ['Review and activate', 'Each role has its own validity, shown before you activate.'],
+      ] : [
+        ['Complete your Master Profile', 'Saved as you go — finish it across as many visits as you need.'],
+        ['Choose your categories', 'Principals, Background, Kids and more, so casting can find you.'],
+        ['Add your photos and videos', 'Build your portfolio and preview exactly what casting sees.'],
       ]}
     >
       <div className="stack gap-8">
