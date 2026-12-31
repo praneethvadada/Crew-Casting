@@ -8,18 +8,16 @@ const env = loadEnv(process.env.ENV_FILE ?? '.env');
 const API = process.env.API ?? 'http://localhost:4000/api/v1';
 const MAILPIT = process.env.MAILPIT ?? 'http://localhost:8025';
 let cookie = '';
-let gate = '';
 let passed = 0;
 
 async function call(method, path, body, token, { raw = false } = {}) {
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie || gate ? { cookie: [gate, cookie.startsWith('ccs_site=') ? '' : cookie].filter(Boolean).join('; ') } : {}) },
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie ? { cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const set = res.headers.get('set-cookie');
-  if (set?.startsWith('ccs_site=')) gate = set.split(';')[0];
-  else if (set) cookie = set.split(';')[0];
+  if (set) cookie = set.split(';')[0];
   const data = raw ? res : await res.json().catch(() => ({}));
   return { status: res.status, data };
 }
@@ -44,13 +42,7 @@ async function upload(token, { name, type, bytes, context = 'profile', registrat
   throw new Error('processing timeout');
 }
 
-// ── 0. Site passcode and monetization ──────────────────────────────────────
-const sitePasscode = process.env.SITE_PASSCODE ?? env.SITE_PASSCODE;
-if (sitePasscode) {
-  ok((await call('GET', '/hiring/roles')).status === 403, 'site is locked without the passcode');
-  const un = await call('POST', '/site/unlock', { passcode: sitePasscode });
-  ok(un.status === 200 && gate.startsWith('ccs_site='), 'passcode unlocks the site');
-}
+// ── 0. Settings: casting roles and monetization ────────────────────────────
 const boss = await call('POST', '/auth/login', { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD });
 ok(boss.status === 200, 'admin login for settings');
 // Casting roles are off by default (nothing is deleted); the role journey below needs them switched on.

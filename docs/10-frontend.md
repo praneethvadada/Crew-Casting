@@ -173,8 +173,8 @@ Stylesheets:
 
 - **Legal text:** the seeded legal documents are drafts. Replace them from `/admin/compliance` by publishing a new version.
 
-## Site gate and monetization (2026-12-03)
-- `components/SiteGate.tsx` wraps the whole app: it asks `/site/status` and shows the passcode form while locked.
+## Monetization (2026-12-03)
+- The site passcode screen (`components/SiteGate.tsx`) was removed on 2026-12-31 (D-38): the app opens straight to the public pages.
 - `lib/monetization.ts` (`useMonetization`) reads the public setting; it counts as off until loaded. Every amount and payment wording is conditional on it. `components/MonetizedOnly.tsx` redirects the payment routes, and `Status` relabels payment statuses while off. New screens that show money must use the hook.
 
 ### Casting roles switch (2026-12-22)
@@ -193,4 +193,4 @@ Stylesheets:
 
 ### Password fields
 
-Use `PasswordInput` (not a bare `<input type="password">`) for every password or passcode box so members can show or hide what they typed with the eye button. `TextField` does this automatically when `type="password"`.
+Use `PasswordInput` (not a bare `<input type="password">`) for every password box so members can show or hide what they typed with the eye button. `TextField` does this automatically when `type="password"`.

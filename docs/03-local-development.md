@@ -106,7 +106,6 @@ Every service validates its env with zod at startup and exits on invalid config.
 | `PUBLIC_API_URL` | — | `http://localhost:4000` | Reserved |
 | `CORS_ORIGINS` | gateway | `http://localhost:5173` | Comma-separated |
 | `RATE_LIMIT_PER_MINUTE` | gateway | `300` | Global per-IP limit |
-| `SITE_PASSCODE` | gateway | empty | If set, visitors must enter it before the site opens. Not committed. |
 | `INTERNAL_API_KEY` | all | generated | ≥ 24 chars. Shared secret for service-to-service calls. |
 | `JWT_PRIVATE_KEY_B64` | auth | generated | Base64 PEM (PKCS8, P-256). **Only the auth service has it.** |
 | `JWT_PUBLIC_KEY_B64` | auth, gateway | generated | Base64 PEM (SPKI) |
@@ -171,8 +170,8 @@ To run the production images locally, use `docker compose build`, then `docker c
 | Checkout returns `403 email_not_verified` | Verify the email; the code is in Mailpit |
 | Port 5432, 6379 or 9000 is already in use | Another local Postgres, Redis or MinIO is running. Stop it, or change the host ports in `docker-compose.dev.yml` and `.env`. |
 
-## Smoke test: passcode and monetization (2026-12-03)
-The test now has 92 checks. It turns monetization on for the paid journey, tests the free path at the end, and leaves it off. If the stack has a passcode, run it with `SITE_PASSCODE=… node infra/scripts/smoke.mjs`. It expects the seeded forms: extra required fields published on the local Master Profile make it fail at "master profile complete".
+## Smoke test: monetization (2026-12-03)
+The test now has 92 checks. It turns monetization on for the paid journey, tests the free path at the end, and leaves it off. It expects the seeded forms: extra required fields published on the local Master Profile make it fail at "master profile complete".
 
 ## Second stack for demos (optional)
 

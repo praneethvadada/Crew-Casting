@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-31
 
 **Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally, including a shared-server mode for the owner's existing Hostinger VPS. Waiting on the server preparation, cloud accounts and GitHub secrets to go live.
 
@@ -12,7 +12,8 @@
 | Smoke test after talent categories (2026-12-22) | ✅ 101 / 101 on a clean seeded install (6 new category checks) |
 | Casting roles switch, off by default (2026-12-22) | ✅ typecheck clean; smoke **113 / 113** on a clean seeded install (12 new checks); 28 API checks; public site, studio and admin checked in the browser with the switch off, and member Home and admin Casting roles with it on |
 | Member number from the join moment, and notes about each user (2026-12-22) | ✅ typecheck clean; smoke **123 / 123** on a clean seeded install (10 new checks, 1 changed); 41 API checks; Users list, notes drawer, user page and member Home checked in the browser at desktop, 603px, 375px and 320px (no horizontal scroll) |
-| Typecheck (`npm run typecheck`, all workspaces) | ✅ clean |
+| Site passcode removed (2026-12-31) | ✅ typecheck clean in every workspace. Smoke test not run (the dev stack was not running). Not deployed yet. |
+| Typecheck (`npm run typecheck`, all workspaces) | ✅ clean (2026-12-31) |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
 | "Sky blue" theme, red logo, member Home and Portfolio (2026-12-21) | ✅ typecheck clean; member number, member roles and the Portfolio page checked on the local stack (desktop and phone width); 3 new smoke checks pass. The full smoke test stops at "master profile complete" on the owner's local database (extra required Master Profile fields), so the 92-check run was not repeated. Not deployed yet. |
 | "Fresh green" theme (2026-12-09, replaced by Sky blue) | ✅ typecheck clean, end-to-end test 92/92 on fresh databases, pages checked in headless Chrome at desktop and phone width. Not deployed yet. |
@@ -79,8 +80,10 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
   Steps are in [12-go-live-setup.md](12-go-live-setup.md#1a-shared-server-hostinger-vps). **Never run `server-setup.sh` on this server.**
 - [x] **Preview on the server (test data only):** `infra/preview/preview.sh`. It gives `http://<server-ip>:18090` over plain HTTP, with mock payments and local test storage and mailbox (D-29). Verified locally: 81/81 smoke checks. Change its admin with `preview.sh admin <email>` (the old admin is deactivated). **Remove it once production is live.**
 - [x] **Preview on the real domain over HTTPS (2026-12-02):** `canadacastingstudio.com` and `www` (GoDaddy DNS → VPS), host Nginx site `zz-ccs.conf` → `127.0.0.1:18090`, Let's Encrypt certificate (auto-renewing, expires 2027-03-02). The preview is still test data with mock payments and test email, so **keep real customers off it**. The admin is now `aneilcontractor@gmail.com`. See [11-deployment.md](11-deployment.md#preview-on-the-real-domain-https). The production plan (Cloudflare origin certificate, port 18080) is unchanged and still to do.
-- [x] **Monetization switch (off by default) and site passcode (2026-12-03).**
-- [ ] **Deploy to the preview** (monetization switch, site passcode, the "Sky blue" theme, the new logo and the member Home page): commit, push, `git pull` on the server, set `SITE_PASSCODE` in `.env.preview`, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
+- [x] **Monetization switch (off by default) and site passcode (2026-12-03).** The passcode was removed on 2026-12-31 (D-38).
+- [ ] **Deploy to the preview** (monetization switch, the "Sky blue" theme, the new logo and the member Home page): commit, push, `git pull` on the server, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
+- [ ] **Deploy the site passcode removal (2026-12-31):** same server steps. After it, the site is open to everyone; any `SITE_PASSCODE` line left in `.env.preview` or `/opt/ccs/.env` is ignored and can be deleted. The preview still has test data and mock payments, and is now public.
+- [ ] **Run the smoke test after the passcode removal** on the dev stack (`node infra/scripts/smoke.mjs`); the passcode checks were taken out, so the expected count no longer depends on a passcode.
 - [ ] **Deploy the casting roles switch (2026-12-22):** same server steps as above. After the deploy the roles are **hidden** (an absent setting counts as off); hiring migrations 006 and 007 and account migration 003 apply when the services start. Turn roles back on in Admin → Settings → Casting roles and registrations if ever needed.
 - [ ] **Deploy member numbers and user notes (2026-12-22):** same server steps. Auth migration 003 and account migration 004 apply when the services start. Existing members' numbers change from 1, 2, 3 to join-moment numbers (derived from each profile's creation time); nothing else stored the old numbers.
 - [ ] **Eye check** of admin role editor, user detail, registration detail and settings with monetization off and on; legal documents still describe fees (with counsel).

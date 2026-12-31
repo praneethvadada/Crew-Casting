@@ -235,3 +235,10 @@ Add new decisions at the bottom with the next number; never delete one. If a dec
 - **Privacy:** notes about a person are personal data. The audit log records who opened, created, edited or deleted a note, **never what it says**, because the log cannot be edited and a note must be erasable. Members cannot see their notes. Notes are not in the member's self-service export, so an access request needs an administrator (STATUS, P1).
 - **Rejected:** a rich-text or HTML editor (HTML needs sanitising and invites images); markdown (awkward on a phone for non-technical staff); one note per user (the owner wants a title per note); storing notes in the account service (it would split one user's data over two services); keeping sequential numbers (the owner changed the rule); local time or including the hour (the owner's pattern has no hour).
 - **Open:** whether members should also have notes of their own (the member menu keeps its "Note: Soon" placeholder) and who could read them.
+
+
+### D-38: Site passcode removed, the website is open to everyone (2026-12-31)
+- **Decision:** the owner asked to remove the lock page so everybody can use the site. The passcode feature of D-32 is removed from the code, not just left unset: the web passcode screen, the gateway check, the `/api/v1/site/status` and `/unlock` routes, the `ccs_site` cookie and the `SITE_PASSCODE` setting.
+- **Why remove rather than leave the env empty:** an empty value already opened the site, but a value left in a server's env file would keep it locked after a deploy. Removing the code makes "open" certain and drops unused code.
+- **Supersedes:** D-32.
+- **Consequences:** the preview still holds test data with mock payments and a test mailbox, and it is now reachable by anyone on `canadacastingstudio.com`. Account sign-in and admin access rules are unchanged. Bringing a lock back would mean restoring the files from git history (commit before this change).

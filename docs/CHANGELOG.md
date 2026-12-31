@@ -4,6 +4,22 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2026-12-31: Site passcode (lock page) removed
+
+**Why:** the owner asked to remove the lock page so the website is open to everybody (D-38, supersedes D-32).
+
+**Changed:**
+- **Web:** `components/SiteGate.tsx` deleted; `main.tsx` no longer wraps the app in it, so the site opens straight to its pages.
+- **Gateway:** `site-gate.ts` deleted; the passcode check in the `preHandler`, the `/api/v1/site/status` and `/api/v1/site/unlock` routes, the `ccs_site` cookie and the `/site/unlock` rate-limit rule are gone. `SITE_PASSCODE` removed from the gateway config, `docker-compose.yml`, `.env.production.example` and `infra/preview/preview.sh`.
+- **Smoke test:** the optional passcode checks and the `ccs_site` cookie handling were removed.
+- **Docs:** 03, 04, 09, 10, 11, STATUS and DECISIONS updated.
+
+**Verified:**
+- `npm run typecheck` clean in every workspace.
+- Not run: the smoke test and a browser check (the dev stack was not running).
+
+---
+
 ## 2026-12-22: Member number from the join moment, and internal notes about each user
 
 **Why:** the owner asked for two things. (1) The "Joined: Member no." number should be built from the moment a member joins, in the form `yyyymmddmmssms` (year, month, day, then minute, second and millisecond), instead of 1, 2, 3. (2) Every user in the admin Users list should have a **More** button with a drop-down and a **Notes** entry: text-only notes, each with a title and a body made of headings and paragraphs, no images or media, and comfortable on a phone.

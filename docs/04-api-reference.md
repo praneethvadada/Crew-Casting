@@ -26,15 +26,6 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 
 ---
 
-## Site passcode (gateway): `/api/v1/site`
-
-Only active when `SITE_PASSCODE` is set. While a browser is locked, every other route except `/health` and payment webhooks returns `403` with `details.reason = "site_locked"`.
-
-| Method | Path | Access | Purpose |
-|---|---|---|---|
-| GET | `/status` | Public | `{ locked }` |
-| POST | `/unlock` | Public (5/min per IP, and 30 wrong guesses/min overall) | `{ passcode }`. Sets the `ccs_site` httpOnly cookie for 30 days. |
-
 ## Auth: `/api/v1/auth`
 
 | Method | Path | Access | Purpose |

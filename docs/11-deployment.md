@@ -268,5 +268,5 @@ To change the preview's address in future: edit the three variables above (keep 
 - **Postgres and Redis:** move to managed Postgres (RDS) and managed Redis. Only the connection URLs change.
 - **Hosting:** the same images run on EC2 or Kubernetes.
 
-## Turning on the site passcode (2026-12-03)
-Add `SITE_PASSCODE=<code>` to the env file (`.env.preview` for the preview, `/opt/ccs/.env` for production), then recreate the stack (`sh infra/preview/preview.sh up` for the preview). Remove the value to open the site. The passcode is not stored in the repository.
+## Site passcode (removed 2026-12-31)
+The site passcode was removed (D-38), so the site is open to everyone after the next deploy. `SITE_PASSCODE` is no longer read; a value left in `.env.preview` or `/opt/ccs/.env` is ignored and can be deleted.
