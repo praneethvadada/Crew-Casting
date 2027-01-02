@@ -16,7 +16,8 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 **Verified:**
 - `npm run typecheck` clean in every workspace.
-- Not run: the smoke test and a browser check (the dev stack was not running).
+- Smoke **123 / 123** on a clean seeded dev stack.
+- The web app at `http://localhost:5173` loads, and `GET /api/v1/hiring/roles` answers 200 with no cookie; `/api/v1/site/status` is gone.
 
 ---
 
