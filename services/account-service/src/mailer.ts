@@ -111,6 +111,8 @@ export async function sendTemplate(log: Pick<Logger, 'info'>, to: string, templa
   const t = templates[template];
   if (!t) throw new Error(`Unknown email template ${template}`);
   const msg = t(data);
-  await transport.sendMail({ from: config.MAIL_FROM, to, ...msg });
-  log.info({ template }, 'email sent');
+  const info = await transport.sendMail({ from: config.MAIL_FROM, to, ...msg });
+  // Which server took it and what it answered, so "sent but never arrived" can be traced
+  // (for example a preview still pointed at its Mailpit test mailbox). No recipient address.
+  log.info({ template, host: config.SMTP_HOST, response: info.response, messageId: info.messageId }, 'email sent');
 }

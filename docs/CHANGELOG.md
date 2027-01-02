@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2027-01-02: Email log shows which server took each email
+
+**Why:** the owner saw "A new code was sent" on the live site but no email arrived. The page only says "sent" when a mail server accepts the email, so it went somewhere, most likely to the preview's Mailpit test mailbox if `.env.preview` still has `SMTP_HOST=mailpit`. The log could not show which server, because "email sent" carried only the template name.
+
+**Changed:** the account service's "email sent" log line now has the mail server (`host`), its reply (`response`, such as `250 OK queued as …`) and the `messageId`; never the recipient. 11-deployment.md has the checks for "sent but never arrived".
+
+**Verified:** `npm run typecheck` clean. Not run on a stack: the local `.env` now holds the real Hostinger settings, and production credentials are not used in development.
+
+---
+
 ## 2027-01-02: The verify page says when a code was not sent
 
 **Why:** the owner asked that the OTP pages show when the code was not sent, with the error (D-40).
