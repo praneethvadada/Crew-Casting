@@ -175,7 +175,7 @@ A staging server uses the same files. Add a second GitHub environment (`staging`
 | Images | built on the server from the git checkout | pulled from GHCR by CI |
 | `APP_ENV` | `staging`, with `COOKIE_SECURE=false` and `DATA_RESIDENCY_CHECK=off` | `production` (both refused) |
 | Media | SeaweedFS container, proxied at `/<bucket>/` on the same port | AWS S3 Montréal |
-| Email | Mailpit test mailbox at `/mailpit/`, password-protected | Amazon SES |
+| Email | Mailpit test mailbox at `/mailpit/`, password-protected, unless `.env.preview` points `SMTP_*` at the Hostinger mailbox (then real emails go out) | Hostinger mailbox `admin@canadacastingstudio.com`, sent as the alias `otp@` (D-39) |
 | Payments | mock | Stripe |
 | Backups | none | nightly to S3 |
 
@@ -270,3 +270,15 @@ To change the preview's address in future: edit the three variables above (keep 
 
 ## Site passcode (removed 2026-12-31)
 The site passcode was removed (D-38), so the site is open to everyone after the next deploy. `SITE_PASSCODE` is no longer read; a value left in `.env.preview` or `/opt/ccs/.env` is ignored and can be deleted.
+
+## Sending email through Hostinger (2027-01-02)
+Every email the platform sends (sign-up codes, password resets, notifications) goes out through the Hostinger mailbox `admin@canadacastingstudio.com`, sent as its alias `otp@canadacastingstudio.com` (D-39). The login is the mailbox; the sender is the alias. Set these in `/opt/ccs/.env` for production, or in `.env.preview` for the live preview, replacing the Mailpit values:
+```
+SMTP_HOST=smtp.hostinger.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=admin@canadacastingstudio.com
+SMTP_PASS=<the admin@ mailbox password>
+MAIL_FROM="Canada Casting Studio <otp@canadacastingstudio.com>"
+```
+Then recreate the stack (`sh infra/preview/preview.sh up` for the preview; the deploy for production). Check with `preview.sh logs account` (or `docker compose logs account`): it should say `mail server ready`; `mail server check failed` means the host, port or password is wrong. If the login works but sends fail with a sender error, `otp@` is not an alias of that mailbox (hPanel → Emails → the mailbox → Aliases). The password lives only in the server's env file (and the `PRODUCTION_ENV` GitHub secret), never in the repository. The domain's DNS already has Hostinger's MX, SPF (`include:_spf.mail.hostinger.com`), DKIM (`hostingermail-a/b/c`) and DMARC records (checked 2027-01-02).

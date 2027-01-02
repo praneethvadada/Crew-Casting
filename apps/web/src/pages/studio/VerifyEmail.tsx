@@ -1,10 +1,20 @@
 import { useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { ErrorNote, Spinner, useToast } from '../../components/ui';
-import { post } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
+import { ApiError, post } from '../../lib/api';
+import { useAuth, type VerificationEmail } from '../../lib/auth';
 import { useDocumentTitle } from '../../lib/hooks';
+
+/**
+ * Where the code stands: `sent` right after sign-up or a resend that worked, `failed` when
+ * the email did not go out (with the server's reason), `unknown` when the member arrives
+ * later from a link and we cannot tell which email they last got.
+ */
+type Delivery = { status: 'sent'; at?: Date } | { status: 'failed'; message: string } | { status: 'unknown' };
+
+const NOT_SENT = ['email_not_sent', 'email_rejected'];
+const time = (d: Date) => d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
 
 export default function VerifyEmail() {
   useDocumentTitle('Verify your email');
@@ -17,6 +27,23 @@ export default function VerifyEmail() {
   const [busy, setBusy] = useState(false);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const next = params.get('next') ?? '/studio/profile';
+  const fromSignup = (useLocation().state as { verificationEmail?: VerificationEmail } | null)?.verificationEmail;
+  const [delivery, setDelivery] = useState<Delivery>(
+    !fromSignup ? { status: 'unknown' } : fromSignup.sent ? { status: 'sent' } : { status: 'failed', message: fromSignup.message },
+  );
+  const [sending, setSending] = useState(false);
+
+  async function resend() {
+    setSending(true); setError(null);
+    try {
+      await post('/auth/verify-email/request');
+      setDelivery({ status: 'sent', at: new Date() });
+    } catch (e) {
+      // "Not sent" belongs in the delivery notice; anything else (such as "wait a minute") is a normal error.
+      if (e instanceof ApiError && NOT_SENT.includes(e.details?.reason)) setDelivery({ status: 'failed', message: e.message });
+      else setError(e);
+    } finally { setSending(false); }
+  }
 
   async function verify(code: string) {
     setBusy(true); setError(null);
@@ -48,8 +75,28 @@ export default function VerifyEmail() {
     <div className="container-narrow" style={{ padding: 'clamp(56px, 8vw, 110px) var(--gutter)', maxWidth: 620 }}>
       <span className="eyebrow">One quick check</span>
       <h1 className="display-l" style={{ margin: '16px 0 18px' }}>Verify your email</h1>
-      <p className="lede">We sent a six-digit code to <strong style={{ color: 'var(--ink)' }}>{user?.email}</strong>. It expires in 15 minutes.</p>
+      <p className="lede">
+        {delivery.status === 'failed'
+          ? <>We could not send your six-digit code to <strong style={{ color: 'var(--ink)' }}>{user?.email}</strong>.</>
+          : delivery.status === 'sent'
+            ? <>We sent a six-digit code to <strong style={{ color: 'var(--ink)' }}>{user?.email}</strong>. It expires in 15 minutes.</>
+            : <>Enter the six-digit code we sent to <strong style={{ color: 'var(--ink)' }}>{user?.email}</strong>. Codes expire after 15 minutes.</>}
+      </p>
       <div className="stack gap-16" style={{ marginTop: 36 }}>
+        {delivery.status === 'failed' && (
+          <div className="callout danger" role="alert">
+            <Icon name="alert" />
+            <div className="stack gap-12">
+              <span><strong>Code not sent.</strong> {delivery.message}</span>
+              <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={resend} disabled={sending}>
+                {sending ? <Spinner size={16} /> : <><Icon name="refresh" size={18} /> Try sending again</>}
+              </button>
+            </div>
+          </div>
+        )}
+        {delivery.status === 'sent' && delivery.at && (
+          <div className="callout ok" role="status"><Icon name="check" /><span>A new code was sent ({time(delivery.at)}). Check your inbox and spam folder.</span></div>
+        )}
         <ErrorNote error={error} />
         <div className="code-input" role="group" aria-label="Verification code">
           {digits.map((d, i) => (
@@ -60,7 +107,7 @@ export default function VerifyEmail() {
         </div>
         <div className="row gap-16 wrap small muted">
           <span>Didn’t receive it?</span>
-          <button className="link" style={{ background: 'none', border: 0, padding: 0 }} onClick={async () => { try { await post('/auth/verify-email/request'); toast('A new code is on its way.'); } catch (e) { setError(e); } }}>Send a new code</button>
+          <button className="link" style={{ background: 'none', border: 0, padding: 0 }} onClick={resend} disabled={sending}>{sending ? 'Sending…' : 'Send a new code'}</button>
           <button className="link" style={{ background: 'none', border: 0, padding: 0 }} onClick={() => nav('/studio')}>Do this later</button>
         </div>
       </div>

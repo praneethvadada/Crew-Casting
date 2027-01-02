@@ -77,6 +77,7 @@ const bad = await call('POST', '/auth/signup', { email, password: 'Cinema2026!',
 ok(bad.status === 422, 'signup rejects outdated consent version');
 const signup = await call('POST', '/auth/signup', { email, password: 'Cinema2026!', firstName: 'Maya', lastName: 'Singh', consents });
 ok(signup.status === 201 && signup.data.accessToken, 'signup issues access token + refresh cookie', signup.data);
+ok(signup.data.verificationEmail?.sent === true, 'signup reports that the verification code was sent', signup.data.verificationEmail);
 let token = signup.data.accessToken;
 
 // ── 3. Email verification via OTP (read from Mailpit) ───────────────────────

@@ -2,14 +2,14 @@
 
 Everything outside the code that production needs, in the order to do it. Work through the sections top to bottom; each ends with what goes where.
 
-**Time needed:** about half a day, plus waiting for Stripe account approval and Amazon SES production access (usually within a day).
+**Time needed:** about half a day, plus waiting for Stripe account approval.
 
 | You need | What it is for | Cost (approx.) |
 |---|---|---|
 | A domain (e.g. `canadacastingstudio.com`) | The website address | ~$15–25/year |
 | A VPS (Ubuntu 24.04, 4 GB RAM or more). The owner's existing Hostinger VPS is used in **shared mode** | Runs the platform and the database | Existing |
 | Cloudflare (free plan) | DNS, HTTPS, protection | Free |
-| AWS account | Media storage (S3), backups, email (SES) — all in Montréal | A few $/month to start |
+| AWS account | Media storage (S3) and backups — in Montréal. Email is sent by the Hostinger mailbox instead (D-39) | A few $/month to start |
 | Stripe account (Canada) | Card payments | Per transaction |
 | GitHub (this repository) | CI/CD — tests and deploys | Free for private repos (with minutes limits) |
 
@@ -108,7 +108,7 @@ node infra/scripts/gen-prod-env.mjs --domain canadacastingstudio.com --admin-ema
 ```
 Add `--standalone` only for a dedicated server (1B). This creates **`.env.production`** (private, not committed). It has:
 - fresh secrets: the internal API key, the sign-in token keys, the database password and the first admin password;
-- the domain, and email set up for Amazon SES in Montréal;
+- the domain, and email set up for the Hostinger mailbox `admin@<domain>`, sending as its alias `otp@<domain>` (only `SMTP_PASS`, the `admin@` password, is left to fill in);
 - the edge mode: `COMPOSE_PROFILES=shared` (our site on `127.0.0.1:18080`, `CCS_HTTP_PORT`) or `standalone`.
 
 It prints what is still missing; the next steps fill those in.
@@ -126,12 +126,13 @@ It prints what is still missing; the next steps fill those in.
    - **backup bucket:** private, encrypted, backups kept 30 days;
    - **two access keys with the minimum rights:** the media key works only on the media bucket; the backup key can add backups but cannot delete them;
    - **email (with `--ses`):** an SES sending identity for your domain. The script prints the DNS records to add.
-4. **Email (Amazon SES):**
+4. **Email:** the platform sends through the Hostinger mailbox (D-39): put the `admin@` mailbox password in `SMTP_PASS` and skip `--ses` and the SES steps below. See [11-deployment.md](11-deployment.md#sending-email-through-hostinger-2027-01-02). The SES route stays available if the owner ever moves email to Canada:
+   **Email (Amazon SES, optional):**
    1. Add the printed DNS records in Cloudflare as **DNS only** (grey cloud): three DKIM `CNAME`s, the SPF `TXT` and the DMARC `TXT`.
    2. SES console (region **Canada (Central)**) → **SMTP settings** → **Create SMTP credentials**. Put the username and password into `SMTP_USER` and `SMTP_PASS` in `.env.production`.
    3. SES console → **Account dashboard** → **Request production access**, so you can email any address rather than only verified ones.
 
-**Result:** `S3_*`, `BACKUP_*` and `SMTP_*` are filled in `.env.production`. The platform refuses to store media or backups outside Canada, so nothing else is needed for residency.
+**Result:** `S3_*` and `BACKUP_*` are filled in `.env.production`; `SMTP_PASS` is the Hostinger mailbox password. The platform refuses to store media or backups outside Canada, so nothing else is needed for residency.
 
 ## 5. Stripe — payments
 
@@ -223,7 +224,8 @@ To change a setting later, update `.env.production`, paste it into the `PRODUCTI
 - [ ] Server prepared: read-only checks done and `shared-server-setup.sh` run (or `server-setup.sh` on a dedicated server); deploy key working
 - [ ] Domain on Cloudflare, DNS proxied, SSL Full (strict), origin certificate saved
 - [ ] `.env.production` generated
-- [ ] AWS: `setup-aws.sh` run; SES DNS records added, SMTP credentials created, production access requested
+- [ ] AWS: `setup-aws.sh` run (without `--ses`)
+- [ ] Email: Hostinger mailbox password in `SMTP_PASS`; `mail server ready` in the account logs
 - [ ] Stripe: account verified; restricted key and webhook secret created (test first, then live)
 - [ ] GitHub: the 5 secrets and 2 variables set
 - [ ] First deploy done with "Seed initial data"; host Nginx site added and `nginx -t` passed (shared server); admin password changed

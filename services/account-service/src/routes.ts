@@ -5,6 +5,7 @@ import {
   type Db, type EventBus,
 } from '@ccs/shared';
 import { projectForViewer } from '@ccs/shared/form-engine';
+import { mailFailure, sendTemplate } from './mailer.js';
 import { categoryConfig, categoryProblem, masterForm, projectColumns, validateProfile, type Clients } from './profile.js';
 
 export interface Deps extends Clients { db: Db; bus: EventBus }
@@ -326,6 +327,22 @@ export function registerRoutes(app: FastifyInstance, deps: Deps) {
   });
 
   // ── Internal ──────────────────────────────────────────────────────────────
+  /**
+   * Sends one email now and says whether the mail server took it (used for verification
+   * codes, so the page can show "not sent"). Other emails go through the EmailRequested event.
+   */
+  app.post('/internal/email/send', async (req) => {
+    const b = parse(z.object({ to: z.string().email(), template: z.enum(['verify-email']), data: z.record(z.string(), z.unknown()) }), req.body);
+    try {
+      await sendTemplate(req.log, b.to, b.template, b.data);
+    } catch (err) {
+      const f = mailFailure(err, b.to);
+      req.log.error({ err, template: b.template, reason: f.reason }, 'email not sent');
+      throw new AppError(f.reason === 'email_rejected' ? 'UNPROCESSABLE' : 'UPSTREAM_UNAVAILABLE', f.message, { reason: f.reason });
+    }
+    return { sent: true };
+  });
+
   app.get('/internal/legal/current', async () => {
     const rows = (await db.query(`SELECT DISTINCT ON (type) type, version, required FROM legal_documents WHERE status = 'published' ORDER BY type, published_at DESC`)).rows;
     return { documents: rows };

@@ -89,7 +89,7 @@
 ## Canadian data residency
 - **Media and backups:** enforced to stay in AWS Canada regions (see [08-media.md](08-media.md)).
 - **The database:** the owner chose the existing Hostinger VPS (2026-09-28), which has **no Canadian data centre**. So PostgreSQL, which holds account and profile data, is stored outside Canada (see D-28). Before launch, the Privacy Policy must name that country instead of saying all data is stored in Canada. Moving to a Canadian VPS or AWS `ca-central-1` later needs no code changes.
-- **Processing outside Canada:** Stripe (payments), the email provider and Cloudflare (network) may process data outside Canada. This is disclosed in the Privacy Policy, as PIPEDA requires.
+- **Processing outside Canada:** Stripe (payments), the email provider (the Hostinger mailbox `admin@canadacastingstudio.com`, sending as `otp@`, D-39, which handles recipients' addresses and the codes and links in each email) and Cloudflare (network) may process data outside Canada. This is disclosed in the Privacy Policy, as PIPEDA requires.
 
 ## Legal documents (v2026.2, Canadian)
 Terms, Privacy Policy and Casting Visibility Consent live in `services/account-service/src/legal-documents.ts`. They cover:

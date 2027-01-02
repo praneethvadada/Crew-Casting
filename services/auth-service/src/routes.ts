@@ -21,6 +21,8 @@ export interface Deps {
   redis: Redis;
   bus: EventBus;
   account: ServiceClient;
+  /** The account service, with a timeout long enough for a mail server to answer. */
+  mail: ServiceClient;
 }
 
 const USER_COLS = 'id, email, first_name, last_name, role, status, email_verified_at, created_at, last_login_at';
@@ -88,7 +90,7 @@ function noteDto(n: any) {
   };
 }
 
-export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }: Deps) {
+export function registerRoutes(app: FastifyInstance, { db, redis, bus, account, mail }: Deps) {
   const setRefreshCookie = (reply: FastifyReply, token: string, expires: Date) =>
     reply.setCookie(REFRESH_COOKIE, token, {
       httpOnly: true,
@@ -105,12 +107,25 @@ export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }
     return { accessToken: await signAccessToken(user, familyId), user: publicUser(user) };
   }
 
-  async function sendVerificationCode(userId: string, to: string, firstName: string) {
+  /**
+   * Stores a new code and sends it straight away (not through the event queue), so the
+   * member is told on the page when the email could not be sent. On failure the resend
+   * cooldown is lifted, so "Send a new code" works at once, and the error says why.
+   */
+  async function sendVerificationCode(userId: string, to: string, firstName: string, requestId?: string) {
     const cooldown = await redis.set(`otp:cooldown:${userId}`, '1', 'EX', 60, 'NX');
     if (cooldown !== 'OK') throw new AppError('RATE_LIMITED', 'Please wait a minute before requesting another code');
     const code = otpCode();
     await redis.set(`otp:verify:${userId}`, JSON.stringify({ h: sha256(code), attempts: 0 }), 'EX', 15 * 60);
-    await bus.publish('EmailRequested', { to, template: 'verify-email', data: { firstName, code } });
+    try {
+      await mail.post('/internal/email/send', { to, template: 'verify-email', data: { firstName, code } }, { requestId });
+    } catch (err) {
+      await redis.del(`otp:cooldown:${userId}`);
+      const e = err as AppError;
+      const reason = (e.details as { reason?: string } | undefined)?.reason;
+      if (reason === 'email_rejected' || reason === 'email_not_sent') throw new AppError(e.code, e.message, { reason });
+      throw new AppError('UPSTREAM_UNAVAILABLE', 'Our email service is not responding. Please try again in a few minutes.', { reason: 'email_not_sent' });
+    }
   }
 
   // ── Public ────────────────────────────────────────────────────────────────
@@ -160,9 +175,15 @@ export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }
     await bus.publish('UserRegistered', {
       userId: user.id, email: user.email, firstName: user.first_name, lastName: user.last_name, consents: body.consents, ip: clientIp(req),
     });
-    await sendVerificationCode(user.id, user.email, user.first_name).catch((err) => req.log.warn({ err }, 'verification email not sent'));
+    // The account exists either way; the page shows whether the code went out.
+    const verificationEmail = await sendVerificationCode(user.id, user.email, user.first_name, req.id)
+      .then(() => ({ sent: true as const }))
+      .catch((err: AppError) => {
+        req.log.warn({ err }, 'verification email not sent');
+        return { sent: false as const, message: err.message, reason: (err.details as { reason?: string } | undefined)?.reason ?? 'email_not_sent' };
+      });
 
-    return reply.status(201).send(await startSession(req, reply, user));
+    return reply.status(201).send({ ...(await startSession(req, reply, user)), verificationEmail });
   });
 
   app.post('/login', async (req, reply) => {
@@ -281,8 +302,8 @@ export function registerRoutes(app: FastifyInstance, { db, redis, bus, account }
     const u = (await db.query('SELECT id, email, first_name, email_verified_at FROM users WHERE id = $1', [userId])).rows[0];
     if (!u) throw notFound('User');
     if (u.email_verified_at) return { ok: true, alreadyVerified: true };
-    await sendVerificationCode(u.id, u.email, u.first_name);
-    return { ok: true };
+    await sendVerificationCode(u.id, u.email, u.first_name, req.id);
+    return { ok: true, sent: true };
   });
 
   app.post('/verify-email/confirm', async (req, reply) => {

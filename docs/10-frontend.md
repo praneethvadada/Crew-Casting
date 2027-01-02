@@ -59,7 +59,7 @@ apps/web/
 | Route | Page |
 |---|---|
 | `/studio` | Home: an onboarding journey until the profile is complete, then the workspace (profile header, a "My studio" grid of link tiles, roles, messages, notifications) |
-| `/studio/verify-email` | Enter the OTP |
+| `/studio/verify-email` | Enter the OTP. Shows whether the code went out: after sign-up (router state from `/auth/signup`'s `verificationEmail`) and after each resend. When it was not sent, a red "Code not sent" notice gives the reason and a "Try sending again" button; a resend that worked shows a green notice with the time |
 | `/studio/profile`, `/studio/profile/complete` | Master Profile wizard, then its completion screen |
 | `/studio/register` | **Register as**: choose a role (behind the profile gate). `/studio/register*`, `/studio/roles`, `/studio/registrations*` and `/studio/payments*` need casting roles on (`RolesOnly`), otherwise they redirect to `/studio` |
 | `/studio/register/:slug` | Role requirements and media list, then start |

@@ -2,12 +2,43 @@ import nodemailer from 'nodemailer';
 import type { Logger } from '@ccs/shared';
 import { config } from './config.js';
 
+/**
+ * One SMTP mailbox sends every email on the platform (sign-up codes, password resets,
+ * notifications). In production it logs in to the Hostinger mailbox admin@canadacastingstudio.com
+ * (smtp.hostinger.com, port 465 with SSL) and sends as its alias otp@canadacastingstudio.com
+ * (SMTP_USER = the mailbox, MAIL_FROM = the alias); in development it is Mailpit. A send that fails
+ * throws, and the event queue retries it.
+ */
 const transport = nodemailer.createTransport({
   host: config.SMTP_HOST,
   port: config.SMTP_PORT,
   secure: config.SMTP_SECURE,
   auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASS } : undefined,
+  // Fail fast when the mail server does not answer: a verification code is sent while the
+  // member waits on the page (see /internal/email/send), other emails from a queue worker.
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 20_000,
 });
+
+const addressOf = (s: string | undefined) => (s?.match(/<([^>]+)>/)?.[1] ?? s ?? '').trim().toLowerCase();
+
+/**
+ * Logs at start-up whether the mail server accepts the connection and login, so a wrong
+ * password shows in the logs straight away instead of at the first sign-up. Never throws.
+ * The sender (MAIL_FROM) may be an alias of the login mailbox; the mail server refuses
+ * a sender that is neither, and that shows as a failed send in the logs.
+ */
+export async function checkMailer(log: Logger) {
+  const from = addressOf(config.MAIL_FROM);
+  const user = addressOf(config.SMTP_USER) || undefined;
+  try {
+    await transport.verify();
+    log.info({ host: config.SMTP_HOST, port: config.SMTP_PORT, secure: config.SMTP_SECURE, user, from }, 'mail server ready');
+  } catch (err) {
+    log.error({ err, host: config.SMTP_HOST, port: config.SMTP_PORT, secure: config.SMTP_SECURE }, 'mail server check failed: emails (sign-up codes included) will not be sent until SMTP_* is fixed');
+  }
+}
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -56,7 +87,27 @@ const templates: Record<string, Template> = {
   }),
 };
 
-export async function sendTemplate(log: Logger, to: string, template: string, data: Record<string, unknown>) {
+/**
+ * Turns a failed send into a reason and a sentence a member can read. Mail-server internals
+ * (login errors, raw responses) go to the log, not to the page; the one exception is a
+ * recipient's server refusing the address, because that tells the member what to fix.
+ */
+export function mailFailure(err: any, to: string): { reason: 'email_rejected' | 'email_not_sent'; message: string } {
+  const code = String(err?.code ?? '');
+  const status = Number(err?.responseCode ?? 0);
+  if (code === 'EENVELOPE' && /RCPT/i.test(String(err?.command ?? '')) && status >= 500) {
+    const said = String(err?.response ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    return { reason: 'email_rejected', message: `The email server for ${to} refused the address${said ? ` ("${said}")` : ''}. Check the address is correct.` };
+  }
+  const why =
+    code === 'EAUTH' ? 'Our email service refused our sign-in'
+    : ['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS', 'ECONNREFUSED'].includes(code) ? 'Our email service could not be reached'
+    : code === 'EENVELOPE' || code === 'EMESSAGE' ? 'Our email service refused the message'
+    : 'Our email service returned an error';
+  return { reason: 'email_not_sent', message: `${why}. Please try again in a few minutes.` };
+}
+
+export async function sendTemplate(log: Pick<Logger, 'info'>, to: string, template: string, data: Record<string, unknown>) {
   const t = templates[template];
   if (!t) throw new Error(`Unknown email template ${template}`);
   const msg = t(data);

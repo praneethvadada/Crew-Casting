@@ -6,11 +6,14 @@ export interface User {
   role: 'talent' | 'casting' | 'admin' | 'super_admin'; status: string; emailVerified: boolean;
 }
 
+/** Whether the sign-up verification code went out (the account is created either way). */
+export type VerificationEmail = { sent: true } | { sent: false; message: string; reason: string };
+
 interface AuthState {
   user: User | null;
   ready: boolean;
   login(email: string, password: string): Promise<User>;
-  signup(input: { email: string; password: string; firstName: string; lastName: string; consents: { documentType: string; documentVersion: string }[] }): Promise<User>;
+  signup(input: { email: string; password: string; firstName: string; lastName: string; consents: { documentType: string; documentVersion: string }[] }): Promise<{ user: User; verificationEmail: VerificationEmail }>;
   logout(): Promise<void>;
   reload(): Promise<void>;
   setSession(token: string, user: User): void;
@@ -46,10 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return d.user;
     },
     async signup(input) {
-      const d = await post<{ accessToken: string; user: User }>('/auth/signup', input);
+      const d = await post<{ accessToken: string; user: User; verificationEmail?: VerificationEmail }>('/auth/signup', input);
       tokenStore.set(d.accessToken);
       setUser(d.user);
-      return d.user;
+      return { user: d.user, verificationEmail: d.verificationEmail ?? { sent: true } };
     },
     async logout() {
       await post('/auth/logout').catch(() => undefined);

@@ -10,6 +10,6 @@ export const config = loadConfig(
     SMTP_SECURE: z.string().default('false').transform((v) => v === 'true'),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
-    MAIL_FROM: z.string().default('Canada Casting Studio <no-reply@canadacastingstudio.com>'),
+    MAIL_FROM: z.string().default('Canada Casting Studio <otp@canadacastingstudio.com>'),
   }),
 );

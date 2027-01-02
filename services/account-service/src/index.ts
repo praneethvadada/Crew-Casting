@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { EventBus, ServiceClient, createDb, createLogger, createRedis, createService, migrate, runService } from '@ccs/shared';
 import { config } from './config.js';
 import { startConsumers } from './events.js';
+import { checkMailer } from './mailer.js';
 import { registerRoutes } from './routes.js';
 
 const log = createLogger('account-service', config.LOG_LEVEL);
@@ -16,6 +17,7 @@ await migrate(db, fileURLToPath(new URL('../migrations', import.meta.url)), log)
 const app = createService({ name: 'account-service', logger: log, internalApiKey: config.INTERNAL_API_KEY });
 registerRoutes(app, { db, bus, hiring, media, redis });
 startConsumers(db, bus, log);
+void checkMailer(log);
 
 await runService(app, {
   host: config.HOST, port: config.PORT, log,

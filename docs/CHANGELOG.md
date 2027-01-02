@@ -4,6 +4,43 @@ Newest first. Each entry says what changed, why, and how it was verified.
 
 ---
 
+## 2027-01-02: The verify page says when a code was not sent
+
+**Why:** the owner asked that the OTP pages show when the code was not sent, with the error (D-40).
+
+**Changed:**
+- **Account service:** new `POST /internal/email/send` sends a verification code at once and answers `{ sent: true }`, or `503` (`email_not_sent`) / `422` (`email_rejected`) with a sentence for the member. `mailFailure` turns mail errors into those reasons (login, connection, refused message, refused recipient); details go to the log. Mail timeouts are now 10 s / 10 s / 20 s.
+- **Auth service:** `sendVerificationCode` calls that endpoint and waits (a separate client with a 45 s timeout) instead of publishing `EmailRequested`. On failure it lifts the 60 s resend cooldown and throws the reason. `/signup` returns `verificationEmail` (`{ sent: true }` or `{ sent: false, message, reason }`); `/verify-email/request` returns `{ ok, sent: true }` or the error.
+- **Web:** `useAuth().signup` returns `{ user, verificationEmail }`; the sign-up page passes it to the verify page. `VerifyEmail.tsx` shows a red "Code not sent" notice with the reason and a "Try sending again" button, a green "A new code was sent (time)" notice after a resend that worked, and a neutral line when opened later from a link. "Wait a minute" and other errors still show as normal errors.
+- **Smoke test:** 124 checks (new: sign-up reports the code as sent).
+- **Docs:** 02, 04, 10, STATUS, DECISIONS, CLAUDE.md (check count).
+
+**Verified:**
+- `npm run typecheck` clean; smoke **124 / 124**.
+- API with Mailpit up (`sent: true`, code in the mailbox), stopped (sign-up `201` with `sent: false` and "Our email service could not be reached…", resend `503` with the same reason) and restarted (resend `200` straight away, then `429` for the cooldown).
+- Verify page in headless Chrome at 1280px and 375px: the red notice after sign-up with the mail server stopped, then the green notice after "Try sending again"; no horizontal scroll. Screenshots showed a repeated "not sent", a double full stop after the time and a duplicate toast; all three fixed and re-checked.
+- Not checked: a recipient's server refusing the address, and a wrong mailbox password (the messages come from the mail error codes).
+
+---
+
+## 2027-01-02: All email sent through the Hostinger mailbox
+
+**Why:** the owner asked to send the sign-up codes for the whole platform from `otp@canadacastingstudio.com`, an alias of the Hostinger mailbox `admin@canadacastingstudio.com` (D-39). The platform logs in as `admin@` and sends as `otp@`.
+
+**Changed:**
+- **Account service (sends every email):** the sender defaults to `Canada Casting Studio <otp@canadacastingstudio.com>`. New `checkMailer` runs at start-up: it logs `mail server ready` (with the login and the sender) or `mail server check failed`. Connection, greeting and socket timeouts (15 s, 15 s, 30 s) so a silent mail server fails quickly and the event queue retries.
+- **Settings:** `docker-compose.yml` defaults to port 465 with SSL and the `otp@` sender; `.env.production.example` and `gen-prod-env.mjs` are filled in for Hostinger (`SMTP_USER=admin@…`, `MAIL_FROM` `otp@…`; only `SMTP_PASS` is left); `.env.example` uses the `otp@` sender. `preview.sh info` says which mail server is used when it is not Mailpit.
+- **Docs:** 02, 03, 09, 11 (new "Sending email through Hostinger" section), 12 (SES is now optional), STATUS, DECISIONS.
+
+**Verified:**
+- `npm run typecheck` clean in every workspace.
+- Smoke **123 / 123** on the dev stack; the account service logged `mail server ready` for Mailpit.
+- An SSL connection to `smtp.hostinger.com:465` succeeds from this machine (no login).
+- DNS for the domain: MX `mx1/mx2.hostinger.com`, SPF `include:_spf.mail.hostinger.com`, DKIM `hostingermail-a/b/c`, DMARC `p=none`.
+- Not tested: sending with the real mailbox password (production credentials are not used in development).
+
+---
+
 ## 2026-12-31: Site passcode (lock page) removed
 
 **Why:** the owner asked to remove the lock page so the website is open to everybody (D-38, supersedes D-32).

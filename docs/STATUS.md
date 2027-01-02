@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-02
 
 **Overall:** feature-complete v1. The deployment setup and CI/CD are built and tested locally, including a shared-server mode for the owner's existing Hostinger VPS. Waiting on the server preparation, cloud accounts and GitHub secrets to go live.
 
@@ -13,7 +13,9 @@
 | Casting roles switch, off by default (2026-12-22) | ✅ typecheck clean; smoke **113 / 113** on a clean seeded install (12 new checks); 28 API checks; public site, studio and admin checked in the browser with the switch off, and member Home and admin Casting roles with it on |
 | Member number from the join moment, and notes about each user (2026-12-22) | ✅ typecheck clean; smoke **123 / 123** on a clean seeded install (10 new checks, 1 changed); 41 API checks; Users list, notes drawer, user page and member Home checked in the browser at desktop, 603px, 375px and 320px (no horizontal scroll) |
 | Site passcode removed (2026-12-31) | ✅ typecheck clean in every workspace; smoke **123 / 123** on a clean seeded install; the web app (`:5173`) and `GET /hiring/roles` answer 200 with no passcode, and `/site/status` no longer exists. Not deployed yet. |
-| Typecheck (`npm run typecheck`, all workspaces) | ✅ clean (2026-12-31) |
+| Email through the Hostinger mailbox (2027-01-02) | ✅ typecheck clean; smoke **123 / 123** on the dev stack (codes through Mailpit); SSL connection to `smtp.hostinger.com:465` from here works; domain DNS has Hostinger MX, SPF, DKIM and DMARC. Sending with the real mailbox was not tested (production credentials are not used in development). Not deployed yet. |
+| OTP "not sent" notice (2027-01-02) | ✅ typecheck clean; smoke **124 / 124** (1 new check); API checked with Mailpit up (sent), stopped (sign-up `sent: false` with the reason, resend `503`, cooldown lifted) and restarted (resend works, then the 60 s cooldown); verify page checked in headless Chrome at 1280px and 375px with the mail server stopped and after "Try sending again" (no horizontal scroll). Not checked: a real recipient refusal and a wrong Hostinger password (messages mapped from the mail error codes). Not deployed yet. |
+| Typecheck (`npm run typecheck`, all workspaces) | ✅ clean (2027-01-02) |
 | Gateway health (`GET :4000/health`) | ✅ all 5 services + Redis ok |
 | "Sky blue" theme, red logo, member Home and Portfolio (2026-12-21) | ✅ typecheck clean; member number, member roles and the Portfolio page checked on the local stack (desktop and phone width); 3 new smoke checks pass. The full smoke test stops at "master profile complete" on the owner's local database (extra required Master Profile fields), so the 92-check run was not repeated. Not deployed yet. |
 | "Fresh green" theme (2026-12-09, replaced by Sky blue) | ✅ typecheck clean, end-to-end test 92/92 on fresh databases, pages checked in headless Chrome at desktop and phone width. Not deployed yet. |
@@ -82,6 +84,7 @@ The design system is **"Sky blue"** (2026-12-21, from the client's app screens; 
 - [x] **Preview on the real domain over HTTPS (2026-12-02):** `canadacastingstudio.com` and `www` (GoDaddy DNS → VPS), host Nginx site `zz-ccs.conf` → `127.0.0.1:18090`, Let's Encrypt certificate (auto-renewing, expires 2027-03-02). The preview is still test data with mock payments and test email, so **keep real customers off it**. The admin is now `aneilcontractor@gmail.com`. See [11-deployment.md](11-deployment.md#preview-on-the-real-domain-https). The production plan (Cloudflare origin certificate, port 18080) is unchanged and still to do.
 - [x] **Monetization switch (off by default) and site passcode (2026-12-03).** The passcode was removed on 2026-12-31 (D-38).
 - [ ] **Deploy to the preview** (monetization switch, the "Sky blue" theme, the new logo and the member Home page): commit, push, `git pull` on the server, run `preview.sh up`. The hiring service applies migrations 004 (role icons) and 005 (archives the stock photos) when it starts.
+- [ ] **Switch email to the Hostinger mailbox (2027-01-02):** after deploying, put the `SMTP_*` and `MAIL_FROM` values from [11-deployment.md](11-deployment.md#sending-email-through-hostinger-2027-01-02) in `.env.preview` (and later `/opt/ccs/.env`), recreate the stack, check the account logs for `mail server ready`, then sign up with a real address and confirm the code arrives (and not in spam).
 - [ ] **Deploy the site passcode removal (2026-12-31):** same server steps. After it, the site is open to everyone; any `SITE_PASSCODE` line left in `.env.preview` or `/opt/ccs/.env` is ignored and can be deleted. The preview still has test data and mock payments, and is now public.
 - [ ] **Deploy the casting roles switch (2026-12-22):** same server steps as above. After the deploy the roles are **hidden** (an absent setting counts as off); hiring migrations 006 and 007 and account migration 003 apply when the services start. Turn roles back on in Admin → Settings → Casting roles and registrations if ever needed.
 - [ ] **Deploy member numbers and user notes (2026-12-22):** same server steps. Auth migration 003 and account migration 004 apply when the services start. Existing members' numbers change from 1, 2, 3 to join-moment numbers (derived from each profile's creation time); nothing else stored the old numbers.

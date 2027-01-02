@@ -49,7 +49,7 @@ Docs must describe the code as it actually is.
 ```bash
 npm run infra:up && npm run dev      # infra + all services + web (http://localhost:5173)
 npm run seed                         # idempotent dev data
-node infra/scripts/smoke.mjs         # 123-check end-to-end test (needs the dev stack running)
+node infra/scripts/smoke.mjs         # 124-check end-to-end test (needs the dev stack running)
 npm run typecheck
 docker compose build                 # production images (see docs/11-deployment.md)
 ```

@@ -83,7 +83,11 @@ info() {
   else
     echo "                  $(val SEED_ADMIN_EMAIL)  /  (the password you set with: preview.sh admin)"
   fi
-  echo "  Test mailbox:   $url/mailpit/   (sign-up codes; user: preview  password: $(val MAILPIT_PASSWORD))"
+  if [ "$(val SMTP_HOST)" = "mailpit" ]; then
+    echo "  Test mailbox:   $url/mailpit/   (sign-up codes; user: preview  password: $(val MAILPIT_PASSWORD))"
+  else
+    echo "  Email:          real emails sent through $(val SMTP_HOST) (login $(val SMTP_USER), sender $(val MAIL_FROM))"
+  fi
   echo "  Payments are simulated. Plain HTTP — use made-up accounts and test data only."
   echo ""
 }

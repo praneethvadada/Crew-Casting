@@ -144,11 +144,11 @@ services:
       PORT: 4002
       DATABASE_URL: postgres://${POSTGRES_USER:-ccs}:${POSTGRES_PASSWORD}@postgres:5432/ccs_account
       SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
-      MAIL_FROM: ${MAIL_FROM:-Canada Casting Studio <no-reply@canadacastingstudio.com>}
+      MAIL_FROM: ${MAIL_FROM:-Canada Casting Studio <otp@canadacastingstudio.com>}
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4002/health"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
 
   hiring:

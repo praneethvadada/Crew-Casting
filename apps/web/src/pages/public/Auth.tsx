@@ -110,9 +110,10 @@ export function Signup() {
     e.preventDefault();
     setBusy(true); setError(null); setFieldErrors({});
     try {
-      await signup({ ...form, consents: docs.filter((d) => accepted[d.type]).map((d) => ({ documentType: d.type, documentVersion: d.version })) });
+      const { verificationEmail } = await signup({ ...form, consents: docs.filter((d) => accepted[d.type]).map((d) => ({ documentType: d.type, documentVersion: d.version })) });
       const next = params.get('next');
-      nav(`/studio/verify-email${next ? `?next=${encodeURIComponent(next)}` : ''}`, { replace: true });
+      // The verify page says whether the code went out, and why not if it did not.
+      nav(`/studio/verify-email${next ? `?next=${encodeURIComponent(next)}` : ''}`, { replace: true, state: { verificationEmail } });
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fields).length) setFieldErrors(err.fields);
       setError(err);

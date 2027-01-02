@@ -134,8 +134,8 @@ Every service validates its env with zod at startup and exits on invalid config.
 | `PAYMENT_PROVIDER` | payment | `mock` | `stripe` (the gateway) or `mock` (development only; refused in production) |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | payment | empty | Required when the provider is `stripe` |
 | `DEFAULT_CURRENCY` | hiring | `CAD` | |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | account | Mailpit `localhost:1025` | |
-| `MAIL_FROM` | account | `Canada Casting Studio <no-reply@canadacastingstudio.com>` | |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | account | Mailpit `localhost:1025` | Production and the live preview: the Hostinger mailbox, `smtp.hostinger.com`, `465`, `true`, the mailbox `admin@canadacastingstudio.com` and its password (D-39). The account service logs `mail server ready` or `mail server check failed` at start-up. |
+| `MAIL_FROM` | account | `Canada Casting Studio <otp@canadacastingstudio.com>` | The sender. In production `otp@`, an alias of the `SMTP_USER` mailbox; the mail server refuses a sender that is neither the mailbox nor one of its aliases. |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | auth seed | generated | For development and staging bootstrap only |
 | `VITE_API_URL` | web | empty | Empty means same origin, via the Vite proxy or Nginx |
 

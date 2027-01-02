@@ -30,7 +30,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| POST | `/signup` | Public (5/min) | `{ email, password, firstName, lastName, consents[{documentType, documentVersion}] }`. Consents must match the current published required documents. Returns `{ accessToken, user }` and sets the refresh cookie. Sends the OTP email. |
+| POST | `/signup` | Public (5/min) | `{ email, password, firstName, lastName, consents[{documentType, documentVersion}] }`. Consents must match the current published required documents. Returns `{ accessToken, user, verificationEmail }` and sets the refresh cookie. Sends the OTP email straight away: `verificationEmail` is `{ sent: true }` or `{ sent: false, message, reason }` (`reason` is `email_not_sent` or `email_rejected`). The account is created either way. |
 | POST | `/login` | Public (10/min) | `{ email, password }`. After 5 failures the account locks for 15 minutes. |
 | POST | `/refresh` | Public (cookie) | Rotates the refresh token. Reuse of an old token revokes the whole family. |
 | POST | `/logout` | Public (cookie) | Revokes the session family and clears the cookie |
@@ -38,7 +38,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | POST | `/password/reset` | Public | `{ token, password }`. Revokes all sessions. |
 | GET | `/.well-known/jwks.json` | Public | ES256 public key (JWK) |
 | GET | `/me` | User | Current user |
-| POST | `/verify-email/request` | User (5/min) | Resend the OTP (60 s cooldown) |
+| POST | `/verify-email/request` | User (5/min) | Resend the OTP (60 s cooldown). `{ ok, sent: true }` once the mail server has taken it. If it could not be sent: `503` with `details.reason = "email_not_sent"`, or `422` with `"email_rejected"` when the recipient's server refused the address; the cooldown is lifted so it can be retried at once. |
 | POST | `/verify-email/confirm` | User | `{ code }`. Returns a new access token with `ev: true`. |
 | POST | `/password/change` | User | Change password |
 | GET | `/sessions` | User | Active sessions |
@@ -83,6 +83,7 @@ All public endpoints are served by the gateway at **`/api/v1/<service>/…`**. T
 | POST | `/admin/notifications/broadcast` | Admin | `{ userIds?, title, body, link?, email, audienceLabel? }`. Goes to all profiles when `userIds` is omitted; the audit entry records the audience, title, body and link. |
 | GET | `/admin/audit?action=` | Admin | Account audit log (latest 200), optionally filtered by action (e.g. `admin.broadcast_sent` for announcement history) |
 | GET | `/internal/legal/current` | Internal | Current versions, used by signup |
+| POST | `/internal/email/send` | Internal | `{ to, template: "verify-email", data }`. Sends now and answers `{ sent: true }`, or `503` / `422` with `details.reason` and a sentence for the member. Used by auth for verification codes |
 | POST | `/internal/profiles/search` | Internal | `{ viewer: admin\|casting, q?, category?, city?, province?, gender?, ageMin?, ageMax?, limit, offset }` → `{ total, profiles[] }`: profiles with a completed Master Profile, same summary as `batch`. For `casting`, people without a Casting Visibility consent in effect are left out. Used by talent search while casting roles are off |
 | POST | `/internal/profiles/batch` | Internal | `{ userIds[], viewer: owner\|admin\|casting }` → profile summaries (with contact details removed for casting), each with `castingVisible` (false when the Casting Visibility Consent was withdrawn), plus the master form |
 

@@ -37,10 +37,13 @@ set('COMPOSE_PROFILES', process.argv.includes('--standalone') ? 'standalone' : '
 set('PUBLIC_WEB_URL', `https://${domain}`);
 set('CORS_ORIGINS', `https://${domain}`);
 set('JWT_ISSUER', `https://${domain}`);
-set('MAIL_FROM', `"Canada Casting Studio <no-reply@${domain}>"`);
-// Email via Amazon SES in Canada (Montréal) — SMTP credentials come from the SES console.
-set('SMTP_HOST', 'email-smtp.ca-central-1.amazonaws.com');
-set('SMTP_PORT', '587');
+// Email: log in to the Hostinger mailbox admin@<domain> (SSL on 465) and send as its alias otp@<domain>.
+// Only the mailbox password is left to fill in.
+set('MAIL_FROM', `"Canada Casting Studio <otp@${domain}>"`);
+set('SMTP_HOST', 'smtp.hostinger.com');
+set('SMTP_PORT', '465');
+set('SMTP_SECURE', 'true');
+set('SMTP_USER', `admin@${domain}`);
 set('INTERNAL_API_KEY', secret(32));
 set('JWT_PRIVATE_KEY_B64', b64(privateKey.export({ type: 'pkcs8', format: 'pem' })));
 set('JWT_PUBLIC_KEY_B64', b64(publicKey.export({ type: 'spki', format: 'pem' })));
